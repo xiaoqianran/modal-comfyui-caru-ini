@@ -71,7 +71,7 @@ def benchmark_sources(items: list[dict]) -> list[dict]:
     return sources
 
 
-def download_hf_items(items: list[dict], base: str, downloader, *, workers: int) -> dict:
+def download_hf_items(items: list[dict], base: str, downloader, *, workers: int | str) -> dict:
     """只有真实下载结果与计划的每个文件完全匹配时才允许后续发布。"""
     expected = benchmark_manifest(items)
     result = downloader.download(benchmark_sources(items), base=base, workers=workers)
@@ -101,19 +101,22 @@ def _env_int(name: str, default: int, lo: int, hi: int) -> int:
     return value
 
 
-def hf_download_workers() -> int:
+def hf_download_workers() -> int | str:
     """Number of HF Writer containers; independent of external URL threads."""
+    raw = os.getenv("MODEL_HF_DOWNLOAD_WORKERS", "").strip()
+    if raw in ("", "auto"):
+        return "auto"
     return _env_int("MODEL_HF_DOWNLOAD_WORKERS", 3, 1, 8)
 
 
-def create_hf_downloader(workers: int):
+def create_hf_downloader(workers: int | str):
     """Create the independent benchmark App only when HF files are missing."""
     from modal_benchmark.hf import create_downloader
 
     return create_downloader(
         volume_name=MODEL_VOLUME_NAME, volume_version=2,
         mount_path="/data", sub_path="/comfyui", secret_name=hf_secret_name,
-        verification_mode="xet", max_workers=workers,
+        verification_mode="xet", max_workers=8 if workers == "auto" else workers,
     )
 
 
@@ -669,7 +672,7 @@ def main(update: bool = False, check_only: bool = False, ensure: bool = False):
     benchmark_base = f"{CACHE_DIR}/.benchmark-downloads/{hf_id}"
     if hf_items:
         hf_workers = hf_download_workers()
-        print(f"Downloading {len(hf_items)} HF files with modal-benchmark (max {hf_workers} workers)", flush=True)
+        print(f"Downloading {len(hf_items)} HF files with modal-benchmark (workers={hf_workers})", flush=True)
         download_hf_items(hf_items, benchmark_base, create_hf_downloader(hf_workers),
                           workers=hf_workers)
     shards = []

@@ -66,7 +66,7 @@ class DownloaderTests(unittest.TestCase):
         self.ns['_verify_content'](self.source, item)
 
     def _benchmark_evidence(self, base, items):
-        """Fixture matching modal-benchmark v0.4.9 Coordinator receipts."""
+        """Fixture matching modal-benchmark v1.5.1 Coordinator receipts."""
         for item in items:
             repo = base / item["repo_id"] / item["revision"]
             source = self.ns["benchmark_path"](base, item)
@@ -358,7 +358,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertEqual(target.read_bytes(), self.content)
 
     def test_hf_worker_config(self):
-        for value, expected in ((None, 3), ('', 3), ('1', 1), ('2', 2), ('8', 8)):
+        for value, expected in ((None, 'auto'), ('', 'auto'), ('auto', 'auto'), ('1', 1), ('2', 2), ('8', 8)):
             with self.subTest(value=value), patch.dict(os.environ, {}, clear=True):
                 if value is not None:
                     os.environ['MODEL_HF_DOWNLOAD_WORKERS'] = value
@@ -391,11 +391,11 @@ class DownloaderTests(unittest.TestCase):
         downloader.download.assert_called_once_with(
             self.ns['benchmark_sources']([item]), base=base, workers=8)
 
-    def test_installed_benchmark_v049_persistent_config(self):
+    def test_installed_benchmark_v151_persistent_config(self):
         from importlib.metadata import version
-        self.assertEqual(version("modal-benchmark"), "0.4.9")
+        self.assertEqual(version("modal-benchmark"), "1.5.1")
         self.ns.update(MODEL_VOLUME_NAME="model-store", hf_secret_name="hf-secret")
-        for workers in (1, 3, 8):
+        for workers in (1, 3, 8, 'auto'):
             with self.subTest(workers=workers):
                 config = self.ns["create_hf_downloader"](workers).config
                 self.assertEqual(config.scheduling, "persistent")
@@ -406,11 +406,14 @@ class DownloaderTests(unittest.TestCase):
                 self.assertTrue(config.coalesce_commits)
                 self.assertEqual(config.xet_concurrency, 8)
                 self.assertEqual(config.replacement_budget, 0)
+                self.assertFalse(config.range_work_stealing)
+                self.assertFalse(config.range_predictive)
+                self.assertFalse(config.range_selective)
                 self.assertEqual(config.volume_version, 2)
                 self.assertEqual(config.mount_path, "/data")
                 self.assertEqual(config.sub_path, "/comfyui")
                 self.assertEqual(config.verification_mode, "xet")
-                self.assertEqual(config.max_workers, workers)
+                self.assertEqual(config.max_workers, 8 if workers == 'auto' else workers)
 
     def test_installed_benchmark_receipts_match_publication(self):
         from modal_benchmark.hf.download import completion_identity
