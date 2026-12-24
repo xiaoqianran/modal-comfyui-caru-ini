@@ -43,6 +43,70 @@ class DownloaderTests(unittest.TestCase):
         self.source.write_bytes(self.content)
         self.payload = dict(items=[self.item], downloaded_items=[self.item], workflow='test', run_id='run')
 
+    def _preflight(self):
+        # Bind the remote check to the real validator and a temporary Volume.
+        config = self.root / 'models.json'
+        config.write_text(json.dumps({'models_ext': [
+            {'filename': 'weight.bin', 'size': len(self.content)}]}))
+        check = Mock()
+        check.remote.side_effect = self.ns['quick_check']
+        prepare = Mock()
+        self.ns.update(CONFIG=config, quick_check=check, _prepare_cache=prepare)
+        return self.cache / 'weight.bin', check.remote, prepare
+
+    def test_ensure_hit_checks_volume_once(self):
+        path, check, prepare = self._preflight()
+        path.write_bytes(self.content)
+        self.ns['main'](ensure=True)
+        self.assertEqual(check.call_count, 1)
+        self.volume.reload.assert_called_once_with()
+        prepare.assert_not_called()
+
+    def test_ensure_miss_reads_back_repair(self):
+        path, check, prepare = self._preflight()
+        prepare.side_effect = lambda *args: path.write_bytes(self.content)
+        self.ns['main'](ensure=True)
+        self.assertEqual(check.call_count, 2)
+        self.assertEqual(self.volume.reload.call_count, 2)
+        self.assertEqual(prepare.call_count, 1)
+
+    def test_ensure_rejects_incomplete_repair(self):
+        path, check, prepare = self._preflight()
+        prepare.side_effect = lambda *args: path.write_bytes(b'x')
+        with self.assertRaises(SystemExit) as ctx:
+            self.ns['main'](ensure=True)
+        self.assertEqual(ctx.exception.code, 3)
+        self.assertEqual(check.call_count, 2)
+
+    def test_check_only_miss_does_not_repair(self):
+        _, check, prepare = self._preflight()
+        with self.assertRaises(SystemExit) as ctx:
+            self.ns['main'](check_only=True, ensure=True)
+        self.assertEqual(ctx.exception.code, 3)
+        self.assertEqual(check.call_count, 1)
+        prepare.assert_not_called()
+
+    def test_deploy_uses_one_fail_closed_cli_preflight(self):
+        import subprocess
+        source = SOURCE.with_name('comfyui.py')
+        node = next(n for n in ast.parse(source.read_text(encoding='utf-8')).body
+                    if isinstance(n, ast.FunctionDef) and n.name == '_deploy_model_preflight')
+        runner = Mock()
+        ns = dict(modal=Mock(), sys=sys, os=os, Path=Path, root_dir=self.root,
+                  WORKFLOW='test', subprocess=runner)
+        exec(compile(ast.Module(body=[node], type_ignores=[]), str(source), 'exec'), ns)
+        with patch.object(sys, 'argv', ['modal', 'deploy', 'comfyui.py']):
+            ns['modal'].is_local.return_value = False
+            ns['_deploy_model_preflight']()
+            runner.run.assert_not_called()
+            ns['modal'].is_local.return_value = True
+            runner.run.side_effect = subprocess.CalledProcessError(3, 'modal')
+            with self.assertRaises(subprocess.CalledProcessError):
+                ns['_deploy_model_preflight']()
+            runner.run.assert_called_once_with(
+                [sys.executable, '-m', 'modal', 'run', 'download-models.py', '--ensure'],
+                cwd=self.root, env={**os.environ, 'WORKFLOW': 'test'}, check=True)
+
     def test_downloader_uses_scoped_volume_without_path_translation(self):
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('sub_path="/comfyui"', source)

@@ -108,3 +108,5 @@ HF 缓存位于 `/data/hf`。ComfyUI 的标准 models 目录由软链接指向�
 ## HF 精确版本与大小凭证
 
 成功发布时除 .workflow-revisions 外，同时提交 .workflow-hf-sizes/<workflow>.json，记录固定 revision、HF 元数据大小及摘要。quick_check 检查实际文件大小，GPU 链接时也核对版本与大小。旧缓存首次 ensure 补充凭证，正确大小的已缓存文件不需要重新下载。该快速检查不等于全文件二次哈希，仍保留原有 Xet 传输及发布凭证。
+
+直接部署 ComfyUI 只启动一次 CPU 预检（`--ensure`）。权重与凭证已命中时只读一次 Volume；若需修复，发布后再独立 reload 校验，仍有缺失则停止部署。`--check-only` 只检查、不下载。此优化减少部署准备，不改变 GPU 启动时的权重核对、预热或生成速度。

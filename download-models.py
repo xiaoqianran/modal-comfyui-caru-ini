@@ -629,24 +629,37 @@ def merge_shards(payload: dict) -> dict:
 
 @app.local_entrypoint()
 def main(update: bool = False, check_only: bool = False, ensure: bool = False):
-    import hashlib
-    import time
-
     if not CONFIG.is_file():
         raise ValueError(f"Missing workflow models.json: {CONFIG}")
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
     config_json = json.dumps(config)
-    if check_only or ensure:
+
+    def check_cache():
         missing = quick_check.remote(config_json, WORKFLOW)
         if missing:
             print(f"CACHE INCOMPLETE: {len(missing)} missing model(s):", flush=True)
             for name in missing:
                 print(f"  {name}", flush=True)
-            if check_only:
-                raise SystemExit(3)
-        else:
-            print(f"CACHE READY: {WORKFLOW} ({len(config.get('models', [])) + len(config.get('models_ext', []))} models)", flush=True)
+            return False
+        print(f"CACHE READY: {WORKFLOW} ({len(config.get('models', [])) + len(config.get('models_ext', []))} models)", flush=True)
+        return True
+
+    if check_only or ensure:
+        if check_cache():
             return
+        if check_only:
+            raise SystemExit(3)
+    _prepare_cache(config_json, update)
+    # On a miss verify the published state from a fresh Volume reload, even
+    # if a concurrent repair let _prepare_cache return without downloading.
+    if ensure and not check_cache():
+        raise SystemExit(3)
+
+
+def _prepare_cache(config_json, update):
+    import hashlib
+    import time
+
     print(f"Workflow: {WORKFLOW} (one complete download job at a time)")
 
     t0 = time.time()
