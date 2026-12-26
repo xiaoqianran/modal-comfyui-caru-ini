@@ -66,7 +66,7 @@ class DownloaderTests(unittest.TestCase):
         self.ns['_verify_content'](self.source, item)
 
     def _benchmark_evidence(self, base, items):
-        """Fixture matching modal-benchmark v1.5.1 Coordinator receipts."""
+        """Fixture matching the modal-benchmark Coordinator receipt contract."""
         for item in items:
             repo = base / item["repo_id"] / item["revision"]
             source = self.ns["benchmark_path"](base, item)
@@ -391,9 +391,13 @@ class DownloaderTests(unittest.TestCase):
         downloader.download.assert_called_once_with(
             self.ns['benchmark_sources']([item]), base=base, workers=8)
 
-    def test_installed_benchmark_v151_persistent_config(self):
+    def test_installed_benchmark_persistent_config(self):
         from importlib.metadata import version
-        self.assertEqual(version("modal-benchmark"), "1.5.1")
+        import re
+        release = re.match(r"(\d+)\.(\d+)\.(\d+)", version("modal-benchmark"))
+        self.assertIsNotNone(release)
+        self.assertGreaterEqual(tuple(map(int, release.groups())), (1, 5, 2))
+        self.assertLess(tuple(map(int, release.groups())), (2, 0, 0))
         self.ns.update(MODEL_VOLUME_NAME="model-store", hf_secret_name="hf-secret")
         for workers in (1, 3, 8, 'auto'):
             with self.subTest(workers=workers):
@@ -414,6 +418,25 @@ class DownloaderTests(unittest.TestCase):
                 self.assertEqual(config.sub_path, "/comfyui")
                 self.assertEqual(config.verification_mode, "xet")
                 self.assertEqual(config.max_workers, 8 if workers == 'auto' else workers)
+
+    def test_installed_benchmark_registers_only_the_selected_secret(self):
+        # Use the installed package but no actual Modal App.run/credentials.
+        app = Mock()
+        app.function.side_effect = lambda **kwargs: lambda fn: fn
+        volume = Mock()
+        secret = object()
+        self.ns.update(MODEL_VOLUME_NAME="model-store", hf_secret_name="explicit-test-secret")
+        with (patch("modal.App", return_value=app),
+              patch("modal.Volume.from_name", return_value=volume),
+              patch("modal.Secret.from_name", return_value=secret) as lookup,
+              patch("modal_benchmark.hf.modal._download_image", return_value=object())):
+            self.ns["create_hf_downloader"]("auto")
+        lookup.assert_called_once_with("explicit-test-secret", required_keys=["HF_TOKEN"])
+        registrations = app.function.call_args_list
+        self.assertEqual(len(registrations), 2)
+        for registration in registrations:
+            self.assertEqual(registration.kwargs["secrets"], [secret])
+        app.run.assert_not_called()
 
     def test_installed_benchmark_receipts_match_publication(self):
         from modal_benchmark.hf.download import completion_identity

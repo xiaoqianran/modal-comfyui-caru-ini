@@ -53,7 +53,7 @@ def benchmark_manifest(items: list[dict]) -> dict:
 
 
 def benchmark_sources(items: list[dict]) -> list[dict]:
-    """将精确文件清单映射为 benchmark 0.4.x 的下载参数。"""
+    """将精确文件清单映射为 benchmark 的下载参数。"""
     sources = []
     seen = {}
     for model in benchmark_manifest(items)["models"]:
