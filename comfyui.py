@@ -60,12 +60,11 @@ def _deploy_model_preflight():
     if not any(Path(arg).name == "comfyui.py" for arg in args[1:]):
         return
     env = {**os.environ, "WORKFLOW": WORKFLOW}
-    for flag in ("--ensure", "--check-only"):
-        print(f"MODEL PREFLIGHT: {WORKFLOW} {flag}", flush=True)
-        subprocess.run(
-            [sys.executable, "-m", "modal", "run", "download-models.py", flag],
-            cwd=root_dir, env=env, check=True,
-        )
+    print(f"MODEL PREFLIGHT: {WORKFLOW} --ensure", flush=True)
+    subprocess.run(
+        [sys.executable, "-m", "modal", "run", "download-models.py", "--ensure"],
+        cwd=root_dir, env=env, check=True,
+    )
 
 
 _deploy_model_preflight()
