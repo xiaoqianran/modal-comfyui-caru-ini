@@ -4,13 +4,13 @@ import { api } from './api.js';
 let all = [], apps = {}, links = {};
 let selected = '', notify = () => {}, navigate = () => {}, generation = 0;
 const busy = new Set();
-let resumed = false;
+let resumed = false, synced = false;
 const filter = { text: '', status: '' };
 
 const $ = id => document.getElementById(id);
 const root = $('workflow-list'), featured = $('featured'), detail = $('detail'), log = $('log-text');
 
-const stateOf = w => String(apps[w.app]?.state || apps[w.app]?.lifecycle?.state || '未部署');
+const stateOf = w => String(apps[w.app]?.state || apps[w.app]?.lifecycle?.state || (synced ? '未部署' : '待同步'));
 const isDeployed = w => stateOf(w) === 'deployed';
 const shortName = w => w.id.replace(/^(comfyui|community|vendor|custom)-/, '').replaceAll('-', ' ');
 const STATE_TEXT = { deployed: '已部署', stopped: '已停止' };
@@ -81,9 +81,9 @@ function card(w) {
 
 function matches(w) {
   const q = filter.text.trim().toLowerCase();
-  if (q && !(w.id + ' ' + w.gpu).toLowerCase().includes(q)) return false;
+  if (q && !(w.id + ' ' + shortName(w) + ' ' + w.gpu).toLowerCase().includes(q)) return false;
   if (filter.status === 'deployed') return isDeployed(w);
-  if (filter.status === 'other') return !isDeployed(w);
+  if (filter.status === 'other') return synced && !isDeployed(w);
   return true;
 }
 
@@ -99,7 +99,7 @@ function renderCards() {
   root.replaceChildren(...(list.length ? list.map(card) : [emptyNote('没有匹配的工作流')]));
   $('wf-count').textContent = `${list.length} / ${all.length} 个工作流`;
   const live = all.filter(isDeployed);
-  featured.replaceChildren(...(live.length ? live.map(card) : [emptyNote('暂无已部署的工作流，前往「工作流」页部署')]));
+  featured.replaceChildren(...(live.length ? live.map(card) : [emptyNote(synced ? '暂无已部署的工作流，点击「查看全部」选择工作流进行部署。' : '等待同步 Modal 部署状态…')]));
 }
 
 function updateDetail() {
@@ -112,7 +112,9 @@ function updateDetail() {
   const b = $('detail-status'), nb = badge(w);
   b.className = nb.className;
   b.textContent = nb.textContent;
-  $('stop').disabled = !isDeployed(w);
+  $('deploy').disabled = $('logs-btn').disabled = busy.has(w.id);
+  $('stop').disabled = busy.has(w.id) || !isDeployed(w);
+  $('deploy').textContent = isDeployed(w) ? '重新部署' : '部署';
 
   const url = urlFor(w), link = $('app-link');
   $('url-text').textContent = url || '未取得真实的 ComfyUI 地址';
@@ -126,17 +128,34 @@ function updateDetail() {
 }
 
 function select(id) {
+  if (selected !== id) {
+    log.textContent = '选择操作以查看日志。';
+    $('task-status').textContent = busy.has(id) ? '执行中' : '未执行任务';
+  }
   selected = id;
   detail.hidden = false;
   renderCards();
   updateDetail();
   navigate('workflows');
-  detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  detail.focus({ preventScroll: true });
+  detail.scrollIntoView({ block: 'start' });
 }
 
 export function init(notice, go) {
   notify = notice;
   navigate = go;
+  function showList(status) {
+    filter.text = $('wf-search').value = '';
+    filter.status = $('wf-status').value = status;
+    selected = '';
+    detail.hidden = true;
+    renderCards();
+    navigate('workflows');
+  }
+  for (const button of document.querySelectorAll('[data-filter]')) {
+    button.onclick = () => showList(button.dataset.filter);
+  }
+  $('reset').onclick = () => showList('');
   $('deploy').onclick = () => operate('deploy');
   $('stop').onclick = () => operate('stop');
   $('wf-search').oninput = e => { filter.text = e.target.value; renderCards(); };
@@ -147,9 +166,14 @@ export function init(notice, go) {
   };
   $('logs-btn').onclick = async () => {
     if (!selected) return;
+    const wf = selected;
     log.textContent = '正在获取日志…';
-    try { log.textContent = (await api.logs(selected)).log || '暂无日志'; }
-    catch (e) { log.textContent = e.message; }
+    try {
+      const result = await api.logs(wf);
+      if (selected === wf && !busy.has(wf)) log.textContent = result.log || '暂无日志';
+    } catch (e) {
+      if (selected === wf && !busy.has(wf)) log.textContent = e.message;
+    }
   };
 }
 
@@ -157,13 +181,17 @@ export async function load() {
   all = await api.workflows();
   renderCards();
   $('count-all').textContent = all.length;
-  $('asset-workflow').replaceChildren(new Option('全部工作流', ''), ...all.map(w => new Option(w.id, w.id)));
+  const assetFilter = $('asset-workflow');
+  const previous = assetFilter.value;
+  assetFilter.replaceChildren(new Option('全部工作流', ''), ...all.map(w => new Option(w.id, w.id)));
+  assetFilter.value = all.some(w => w.id === previous) ? previous : '';
 }
 
 export async function refresh() {
   const token = ++generation;
   const res = await api.status();
   if (token !== generation) return;
+  synced = true;
   apps = res.apps || {};
   links = res.links || {};
   renderCards();
@@ -172,7 +200,7 @@ export async function refresh() {
     resumed = true;
     try {
       for (const [wf, t] of Object.entries(await api.tasks())) {
-        if (t.state === 'running' && !busy.has(wf)) { selected = wf; operate(t.action, t.id); }
+        if (t.state === 'running' && !busy.has(wf)) operate(t.action, t.id, wf);
       }
     } catch {}
   }
@@ -181,14 +209,14 @@ export async function refresh() {
   $('count-other').textContent = all.length - n;
 }
 
-async function operate(action, resumeId) {
-  if (!selected) return;
-  if (action === 'stop' && !confirm('停止部署 ' + selected + '？')) return;
-  const wf = selected;
+async function operate(action, resumeId, wf = selected) {
+  if (!wf || busy.has(wf)) return;
+  if (!resumeId && action === 'stop' && !confirm('停止部署 ' + wf + '？')) return;
   busy.add(wf); renderCards();
-  const buttons = ['deploy', 'stop', 'logs-btn'].map($);
-  buttons.forEach(x => x.disabled = true);
-  log.textContent = '任务已提交，正在等待结果…';
+  if (selected === wf) {
+    updateDetail();
+    log.textContent = '任务已提交，正在等待结果…';
+  }
   try {
     const id = resumeId || (await api.operate(wf, action)).id;
     for (;;) {
@@ -205,7 +233,6 @@ async function operate(action, resumeId) {
     notify(e.message);
   } finally {
     busy.delete(wf); renderCards();
-    buttons.forEach(x => x.disabled = false);
     updateDetail();
   }
 }
