@@ -7,7 +7,7 @@ requires-python = ">=3.11"
 dependencies = [
     "boto3>=1.43.114",
     "modal[api-proxy-support]>=1.7.1,<2",
-    "modal-benchmark>=1.5.5,<2",
+    "modal-benchmark>=1.5.6,<2",
     "python-dotenv>=1.2.4",
 ]
 

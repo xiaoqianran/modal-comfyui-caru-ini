@@ -12,7 +12,7 @@ uv run modal run download-models.py
 
 `MODEL_DOWNLOAD_SHARDS`、`MODEL_DOWNLOAD_SHARD_TARGET_GB` 和
 `MODEL_DOWNLOAD_WORKERS` 仅控制外部 URL 下载；HF 下载容器数由独立的 `MODEL_HF_DOWNLOAD_WORKERS` 控制，默认 auto（自动规划 1–8），也支持显式整数 1–8。
-两个下载入口都使用同一套逻辑，依赖官方 PyPI 的 `modal-benchmark>=1.5.4,<2`。
+两个下载入口都使用同一套逻辑，依赖官方 PyPI 的 `modal-benchmark>=1.5.6,<2`。
 Volume V2 默认使用 persistent 调度，Writer 每轮仅 Reload 一次并动态领取任务包；默认混合分组，≥64 MiB 文件独立领取，小文件批量领取，单个超限文件不切分。默认 4 个小文件线程（小于 64 MiB）、跨包合并提交（16 文件 / 16 GiB / 45 秒任务边界），Xet 固定并发 8，安全补位默认关闭。Coordinator 为不可抢占 CPU 容器（该函数 CPU/内存目录价 3 倍），Writer 保持可抢占。升级前先停止旧下载作业。
 同一 Worker 配置同时传递给 `max_workers` 和 `download(workers=...)`；只在存在缺失 HF 模型时创建下载器，使用 `xet` 验证模式，由 Modal 选择地区。Coordinator 在 Writer 提交后刷新 Volume、验证凭证，并通过 Volume SDK 回读完成标记；ComfyUI 再核对同一份清单和凭证，随后同卷移动发布到 HF 原生缓存，不重复计算整个权重的 SHA-256。项目不提交 `uv.lock`。
 刷新本地依赖可运行以下命令，更新到当前可用的兼容稳定版本；普通推理不会自动联网升级依赖。1.5.2 含匿名下载修复，本项目保留既有 Secret 选择与精确缓存发布规则。
@@ -99,7 +99,7 @@ uv run python -m unittest discover -s testing -p test_model_cache.py -v
 HF 缓存位于 `/data/hf`。ComfyUI 的标准 models 目录由软链接指向该缓存，
 不复制权重。
 
-使用官方 PyPI 发布的 `modal-benchmark>=1.5.4,<2`，下载 Coordinator、Writer
+使用官方 PyPI 发布的 `modal-benchmark>=1.5.6,<2`，下载 Coordinator、Writer
 统一调用 `with_mount_options(sub_path="/comfyui")`，容器挂载点同为 `/data`；
 下载暂存目录直接使用 `/data/hf/.benchmark-downloads/`，不再做路径替换。
 该 Volume 的原始 SDK 回读由上层库自行补齐 `/comfyui` 前缀。
