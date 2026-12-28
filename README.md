@@ -175,7 +175,7 @@ uv run modal secret list
 
 ### 2. 仅下载模型（不部署 ComfyUI）
 
-两个入口 `download-models.py` 与 `comfyui.py::download_models` 使用同一套下载流程。HF 模型统一由官方 PyPI 的 `modal-benchmark>=1.5.2,<2` 下载，`MODEL_HF_DOWNLOAD_WORKERS` 默认 auto（自动规划 1–8 个 Writer），支持显式整数覆盖。Volume V2 默认持久 Writer 动态领取任务（≥64 MiB 大文件独立领取，小文件批量领取，单个超大文件不切分），减少重复 Reload；默认 4 个小文件线程、跨包合并提交（16 文件 / 16 GiB / 45 秒任务边界），安全补位默认关闭；升级前先停止旧下载作业。HTTP(S) 直链单独分片，默认 16 GB/片、最多 16 个容器、每个容器 2 个下载线程。缓存命中且版本记录一致时直接结束。详细说明见 [模型缓存下载](MODEL_CACHE.md)。
+两个入口 `download-models.py` 与 `comfyui.py::download_models` 使用同一套下载流程。HF 模型统一由官方 PyPI 的 `modal-benchmark>=1.5.4,<2` 下载，`MODEL_HF_DOWNLOAD_WORKERS` 默认 auto（自动规划 1–8 个 Writer），支持显式整数覆盖。Volume V2 默认持久 Writer 动态领取任务（≥64 MiB 大文件独立领取，小文件批量领取，单个超大文件不切分），减少重复 Reload；默认 4 个小文件线程、跨包合并提交（16 文件 / 16 GiB / 45 秒任务边界），安全补位默认关闭；升级前先停止旧下载作业。HTTP(S) 直链单独分片，默认 16 GB/片、最多 16 个容器、每个容器 2 个下载线程。缓存命中且版本记录一致时直接结束。详细说明见 [模型缓存下载](MODEL_CACHE.md)。
 
 独立下载入口 `download-models.py` 读取 `workflows/<名称>/models.json`，将 HF 文件和直链文件下载至共享 Modal Volume `model-store` 的 `/comfyui` 子树（Volumes v2）。不会启动 ComfyUI UI，也不部署工作流服务。会产生 Modal CPU 和下载 / 存储费用。下载完成后，正常部署仍需构建镜像和安装节点，但相同模型文件可复用缓存。
 
