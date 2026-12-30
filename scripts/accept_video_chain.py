@@ -198,7 +198,7 @@ def _gpu_check(run_id):
         report["hardware"]=subprocess.check_output(
             ["nvidia-smi","--query-gpu=name,driver_version,memory.total","--format=csv,noheader"],text=True).strip()
         print("VIDEO GPU",report["hardware"],flush=True)
-        report["torch"]=torch.__version__
+        report["torch"]=str(torch.__version__)
         report["cuda"]=torch.version.cuda
         sampler=threading.Thread(target=sample,daemon=True);sampler.start()
         t=time.monotonic();report["cached_files"]=_link_models();report["stages"]["cache_links"]=time.monotonic()-t
@@ -279,7 +279,9 @@ def _gpu_check(run_id):
                 manifest[str(file.relative_to(root))]={"size":file.stat().st_size,"sha256":h.hexdigest()}
         (root/"manifest.json").write_text(json.dumps(manifest,indent=2))
         result_volume.commit()
-    return report
+    # Modal RPC must return plain JSON: TorchVersion is a str subclass that
+    # requires torch when unpickled on a CPU-only client.
+    return json.dumps(report,ensure_ascii=False)
 
 
 def main():
@@ -325,7 +327,8 @@ def main():
         call=f.spawn() if args.stage=="cpu" else f.spawn(args.run_id)
         (record/"call-id.txt").write_text(call.object_id)
         print("ACCEPT CALL",call.object_id,flush=True)
-        result=call.get()
+        wire=call.get()
+        result=json.loads(wire) if isinstance(wire,str) else wire
         (record/"result.json").write_text(json.dumps(result,indent=2,ensure_ascii=False),encoding="utf8")
         print(json.dumps(result,ensure_ascii=False),flush=True)
     if not result["ok"]:
