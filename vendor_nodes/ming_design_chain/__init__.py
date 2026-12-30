@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import gc
 import importlib
+import os
 import sys
 import tempfile
 import threading
@@ -102,7 +103,16 @@ class SingleActiveModel:
         return self.value
 
 
-_CACHE = SingleActiveModel(_load_checkpoint, _release_cuda)
+from .residency import DualResidentModel
+
+# Explicit process-wide opt-in. No automatic GPU-dependent default change.
+_MODE = os.environ.get("MING_RESIDENCY", "single")
+if _MODE == "dual":
+    _CACHE = DualResidentModel(_load_checkpoint, _release_cuda, MODEL_ROOT, (DESIGN, LAYER))
+elif _MODE == "single":
+    _CACHE = SingleActiveModel(_load_checkpoint, _release_cuda)
+else:
+    raise RuntimeError(f"Unknown MING_RESIDENCY: {_MODE}")
 
 
 def clear_model_cache():
@@ -201,7 +211,22 @@ def _from_image_batch(image, mask=None):
     return Image.fromarray(data).convert("RGBA")
 
 
-def _run(kind, *, prompt, seed, width=None, height=None, reference=None, layers=1):
+def _run(kind, **kwargs):
+    # Serialize both independent author engines; no parallel generation that
+    # could exceed the admission headroom or race a scheduler.
+    with _LOCK:
+        try:
+            result = _run_impl(kind, **kwargs)
+            if isinstance(_CACHE, DualResidentModel):
+                _CACHE.verify(kind, "after_generation")
+            return result
+        except BaseException:
+            if isinstance(_CACHE, DualResidentModel) and not _CACHE.failed:
+                _CACHE.poison()
+            raise
+
+
+def _run_impl(kind, *, prompt, seed, width=None, height=None, reference=None, layers=1):
     import torch
 
     task = "text-to-image" if kind == DESIGN else "layer-decompose"
