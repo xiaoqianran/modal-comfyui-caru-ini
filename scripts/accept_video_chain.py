@@ -28,9 +28,13 @@ def _http(path, data=None, timeout=10):
 
 def _launch(log, output_dir, cpu):
     import subprocess, sys, time
+    from pathlib import Path
+    for folder in (output_dir,"/tmp/video-chain-temp","/tmp/video-chain-user"):
+        Path(folder).mkdir(parents=True,exist_ok=True)
     args=["comfy","launch","--","--listen","127.0.0.1","--port","8188",
           "--output-directory",str(output_dir),"--temp-directory","/tmp/video-chain-temp",
-          "--user-directory","/tmp/video-chain-user","--disable-auto-launch"]
+          "--user-directory","/tmp/video-chain-user","--disable-auto-launch",
+          "--offline","--disable-api-nodes","--max-concurrent-workflows","1"]
     if cpu:
         args.append("--cpu")
     proc=subprocess.Popen(args,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
