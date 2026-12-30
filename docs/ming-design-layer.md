@@ -130,7 +130,7 @@ RGBA/author-native-size gates. They are not neural inference tests.
   result Volume was removed only after verification. Existing model cache
   and unrelated workloads are preserved.
 
-## Opt-in two-design, one-container batch (not GPU-accepted yet)
+## Opt-in two-design, one-container batch
 
 Use `tasks/026-003-20261230-ming-grouped-pair.json` with the same runner
 instead of submitting the single-item task twice. The default remains unchanged.
@@ -161,8 +161,52 @@ to the model constructed with the chosen device map. Cross-stage MLLM reuse
 has not been validated for module state, placement, dispatch hooks or outputs.
 Original BF16, eager attention and single-active-model eviction are unchanged.
 
-No further GPU test has been performed on the corrected dimension gate. The
-next explicitly approved run must verify 1 original + distinct RGBA layers,
-native dimensions, ordering, transparency and reconstruction fidelity before
-claiming complete production acceptance. Compare engines only with identical
-source, native bucket, layer count, steps, precision, GPU and timing boundary.
+### Grouped pair cloud acceptance (2026-12-30)
+
+One private RTX PRO 6000 Blackwell Server Edition on Modal (commit
+`aad3c3a`); no retries or public service. Torch 2.14.1+cu130, CUDA 13.0,
+SM120, driver 620.70.10. CPU preflight linked 66/66 pinned assets and checked
+all four real Comfy node schemas. Both Designs ran before either Layer,
+preserving seeds 42/43, BF16, 12 sampling steps and dimensions.
+
+| Stage | Actual seconds |
+| --- | ---: |
+| Design model load (once) | 48.871 |
+| Design inference, first / second | 45.192 / 26.173 |
+| Layer model load (once) | 45.993 |
+| Layer inference, first / second | 103.478 / 103.278 |
+| Comfy prompt execution | 376.44 |
+| GPU function wall (including cache links/startup) | 393.30 |
+
+Cache linking 1.259 s; Comfy start 14.018 s. Peak sampled VRAM 73,723 MiB
+(~72.00 GiB), peak cgroup RAM 22.63 GiB. Prompt duration averages 188.22 s
+per input in this two-item batch. There is no matched sequential A/B, so
+the earlier 93.763 s cold-load estimate is not a measured saving. The
+second Design is warmer; Layer generation is effectively unchanged.
+
+Both source PNGs were 2048² RGBA; all eight ordered layers were 1024² RGBA,
+four distinct SHA-256 values per input, with transparency in each group.
+The last layer of the second group is nearly opaque background. All 10
+PNGs decoded after retrieval; native dimensions, order, mode, alpha extrema,
+byte count and SHA-256 were checked against the committed manifest. All 11
+payloads including engine log verified (17,608,519 bytes). The prior output
+dimension gate failure is resolved; the grouped graph passed functional
+acceptance.
+
+Visual caveat: both source images interpreted "four distinct depth planes"
+as stacked horizontal storyboard strips. The layers preserve those strips
+and contain fragments; this is not proof of polished continuous scene
+layering or exact reconstruction fidelity. For new continuous scenes omit
+the ambiguous panel/depth-layer directions from Design text and specify
+decomposition separately. No approximation, quantization, forced pixel
+resizing or default behavior change was introduced.
+
+Evidence is retained on PC2: intent, CPU/GPU logs, manifest, all 10 PNGs,
+contact sheet and readback/closeout reports. App `ap-jgudCP64r12bH6Gvve8maz`
+was stopped; owned and account-wide containers were independently confirmed
+empty, and temporary result Volume removed after successful manifest
+readback. Shared model cache preserved. No additional GPU run or public
+artifact upload.
+
+Compare engines only with identical source, native bucket, layer count,
+steps, precision, GPU and timing boundary.
