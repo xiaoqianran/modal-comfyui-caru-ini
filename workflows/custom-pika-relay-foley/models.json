@@ -1,0 +1,141 @@
+{
+  "gpu": "B200+",
+  "comfy_version": "v0.50.0",
+  "min_containers": 0,
+  "disable_highvram": true,
+  "runtime": {
+    "profile": "batch",
+    "snapshot": "off",
+    "warmup": "off",
+    "scaledown_window": 60
+  },
+  "models": [
+    {
+      "repo_id": "Comfy-Org/MiniMax-H3",
+      "revision": "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e",
+      "filename": "diffusion_models/minimax_h3_fl2va_bf16.safetensors",
+      "model_dir": "diffusion_models"
+    },
+    {
+      "repo_id": "Comfy-Org/MiniMax-H3",
+      "revision": "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e",
+      "filename": "vae/minimax_h3_video_vae_fp16.safetensors",
+      "model_dir": "vae"
+    },
+    {
+      "repo_id": "Comfy-Org/MiniMax-H3",
+      "revision": "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e",
+      "filename": "text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors",
+      "model_dir": "text_encoders"
+    },
+    {
+      "repo_id": "Pika-Labs/Pika-H3-Flex",
+      "revision": "ca45d99f9b1d1859ffb9dc1cd6bfaaa994257f56",
+      "filename": "comfy/loras/pika_h3_flex_fl2va_comfy_bf16.safetensors",
+      "model_dir": "loras"
+    },
+    {
+      "repo_id": "Comfy-Org/RelayVSR",
+      "revision": "202c35eb0a5bb64b7017d5a09ea9acea87b7a081",
+      "filename": "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors",
+      "model_dir": "diffusion_models"
+    },
+    {
+      "repo_id": "Comfy-Org/RelayVSR",
+      "revision": "202c35eb0a5bb64b7017d5a09ea9acea87b7a081",
+      "filename": "vae/relayvsr_flash_vae_x2_fp32.safetensors",
+      "model_dir": "vae"
+    },
+    {
+      "repo_id": "tencent/HunyuanVideo-Foley",
+      "revision": "3abd4e833b95b8db0fc9c687afc52483a48e9a97",
+      "filename": "config_xl.yaml",
+      "model_dir": "hunyuan_foley/xl"
+    },
+    {
+      "repo_id": "tencent/HunyuanVideo-Foley",
+      "revision": "3abd4e833b95b8db0fc9c687afc52483a48e9a97",
+      "filename": "hunyuanvideo_foley_xl.pth",
+      "model_dir": "hunyuan_foley/xl"
+    },
+    {
+      "repo_id": "tencent/HunyuanVideo-Foley",
+      "revision": "3abd4e833b95b8db0fc9c687afc52483a48e9a97",
+      "filename": "synchformer_state_dict.pth",
+      "model_dir": "hunyuan_foley/xl"
+    },
+    {
+      "repo_id": "tencent/HunyuanVideo-Foley",
+      "revision": "3abd4e833b95b8db0fc9c687afc52483a48e9a97",
+      "filename": "vae_128d_48k.pth",
+      "model_dir": "hunyuan_foley/xl"
+    },
+    {
+      "repo_id": "google/siglip2-base-patch16-512",
+      "revision": "a89f5c5093f902bf39d3cd4d81d2c09867f0724b",
+      "filename": "config.json",
+      "model_dir": "hunyuan_foley/siglip"
+    },
+    {
+      "repo_id": "google/siglip2-base-patch16-512",
+      "revision": "a89f5c5093f902bf39d3cd4d81d2c09867f0724b",
+      "filename": "model.safetensors",
+      "model_dir": "hunyuan_foley/siglip"
+    },
+    {
+      "repo_id": "google/siglip2-base-patch16-512",
+      "revision": "a89f5c5093f902bf39d3cd4d81d2c09867f0724b",
+      "filename": "preprocessor_config.json",
+      "model_dir": "hunyuan_foley/siglip"
+    },
+    {
+      "repo_id": "laion/larger_clap_general",
+      "revision": "ada0c23a36c4e8582805bb38fec3905903f18b41",
+      "filename": "config.json",
+      "model_dir": "hunyuan_foley/clap"
+    },
+    {
+      "repo_id": "laion/larger_clap_general",
+      "revision": "ada0c23a36c4e8582805bb38fec3905903f18b41",
+      "filename": "pytorch_model.bin",
+      "model_dir": "hunyuan_foley/clap"
+    },
+    {
+      "repo_id": "laion/larger_clap_general",
+      "revision": "ada0c23a36c4e8582805bb38fec3905903f18b41",
+      "filename": "merges.txt",
+      "model_dir": "hunyuan_foley/clap"
+    },
+    {
+      "repo_id": "laion/larger_clap_general",
+      "revision": "ada0c23a36c4e8582805bb38fec3905903f18b41",
+      "filename": "preprocessor_config.json",
+      "model_dir": "hunyuan_foley/clap"
+    },
+    {
+      "repo_id": "laion/larger_clap_general",
+      "revision": "ada0c23a36c4e8582805bb38fec3905903f18b41",
+      "filename": "special_tokens_map.json",
+      "model_dir": "hunyuan_foley/clap"
+    },
+    {
+      "repo_id": "laion/larger_clap_general",
+      "revision": "ada0c23a36c4e8582805bb38fec3905903f18b41",
+      "filename": "tokenizer.json",
+      "model_dir": "hunyuan_foley/clap"
+    },
+    {
+      "repo_id": "laion/larger_clap_general",
+      "revision": "ada0c23a36c4e8582805bb38fec3905903f18b41",
+      "filename": "tokenizer_config.json",
+      "model_dir": "hunyuan_foley/clap"
+    },
+    {
+      "repo_id": "laion/larger_clap_general",
+      "revision": "ada0c23a36c4e8582805bb38fec3905903f18b41",
+      "filename": "vocab.json",
+      "model_dir": "hunyuan_foley/clap"
+    }
+  ],
+  "models_ext": []
+}

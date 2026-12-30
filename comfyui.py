@@ -79,7 +79,7 @@ HIGH_VRAM_GPUS = {"H200", "B200", "B200+", "B300", "RTX-PRO-6000", "RTX PRO 6000
 HIGH_VRAM = (GPU_TYPE.strip().upper() in HIGH_VRAM_GPUS or model_config.get("highvram", False)) and not model_config.get("disable_highvram", False)
 DUAL_COMFYUI = GPU_TYPE.strip().upper() == "B300"
 COMFY_PORTS = (8000, 8001) if DUAL_COMFYUI else (8000,)
-COMFY_VER = os.getenv("COMFY_VER")
+COMFY_VER = os.getenv("COMFY_VER") or model_config.get("comfy_version")
 POLICY = resolve_policy(WORKFLOW, model_config)
 DELIVERY_MODE = os.getenv("COMFYUI_DELIVERY_MODE", "legacy")
 if DELIVERY_MODE not in ("legacy", "cpu"):
@@ -377,6 +377,34 @@ def install_ext_plugin(image: modal.Image, plugin: dict) -> modal.Image:
 if comfy_plugins_ext:
     for plugin in comfy_plugins_ext:
         image = install_ext_plugin(image, plugin)
+
+# The video Foley stage uses the pinned original provider, not a second
+# ComfyUI server or downloaded-on-demand plugin. Reuse the base image.
+if WORKFLOW == "custom-pika-relay-foley":
+    image = image.run_commands(
+        "uv pip install --system "
+        f"torchaudio=={TORCH_VERSION} "
+        f"--index-url https://download.pytorch.org/whl/{TORCH_CUDA_INDEX}",
+        "python -c " + shlex.quote(
+            "from importlib.metadata import version; from pathlib import Path; "
+            "Path('/tmp/foley-torch-constraints.txt').write_text(''.join("
+            "p+'=='+version(p)+chr(10) for p in ('torch','torchvision','torchaudio')))"
+        ),
+        "uv pip install --system --constraint /tmp/foley-torch-constraints.txt "
+        "transformers==4.57.6 diffusers==0.33.1 timm==1.0.15 "
+        "accelerate==1.6.0 loguru==0.7.3 omegaconf==2.3.0 "
+        "numpy==1.26.4 scipy==1.15.3 "
+        "'descript-audiotools @ git+https://github.com/descriptinc/audiotools@348ebf2034ce24e2a91a553e3171cb00c0c71678'",
+        "git init -q /opt/comfy-hunyuan-foley && "
+        "git -C /opt/comfy-hunyuan-foley remote add origin https://github.com/Tencent-Hunyuan/HunyuanVideo-Foley.git && "
+        "git -C /opt/comfy-hunyuan-foley fetch -q --depth 1 origin df7b005b5023df2a9b73e1d66dd51d452799884e && "
+        "git -C /opt/comfy-hunyuan-foley checkout -q FETCH_HEAD -- hunyuanvideo_foley LICENSE NOTICE",
+        "PYTHONPATH=/opt/comfy-hunyuan-foley python -c "
+        + shlex.quote("from hunyuanvideo_foley.utils import model_utils, feature_utils"),
+    ).add_local_dir(
+        root_dir / "vendor_nodes" / "hunyuan_foley_frames",
+        "/root/comfy/ComfyUI/custom_nodes/hunyuan_foley_frames", copy=True,
+    )
 
 # Bake in the reverse-proxy fix so workflow save works behind Modal's edge
 # proxy, independent of user plugin config (see vendor_nodes/reverse_proxy_fix).
