@@ -34,7 +34,7 @@ candidate, NOT a GPU-accepted or deployed service.
   Hub fetch. Original feature encoders, scheduler and denoiser are used;
   RGB frame selection happens in memory instead of through a temporary
   compressed video. Preflight uses pinned direct Python deps and
-  prebuilt Torch/cu134 wheel family, no CUDA kernel source build.
+  prebuilt Torch/cu134 wheel family, no CUDA kernel source build. TorchAudio 2.11.1 uses stable Torch ABI (official Linux cu134 wheel SHA pinned); it is not tied to Torch 2.15. CUDA runtime still needs a real GPU check.
 
 ## Use existing task runner
 

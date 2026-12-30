@@ -381,10 +381,20 @@ if comfy_plugins_ext:
 # The video Foley stage uses the pinned original provider, not a second
 # ComfyUI server or downloaded-on-demand plugin. Reuse the base image.
 if WORKFLOW == "custom-pika-relay-foley":
+    # TorchAudio 2.11 uses the stable Torch ABI; releases are no longer
+    # synchronized with Torch. Keep the actual CUDA variant and official
+    # precompiled wheel digest pinned, rather than requesting a nonexistent 2.15.
+    foley_audio_wheel = (
+        "https://download-r2.pytorch.org/whl/cu134/"
+        "torchaudio-2.11.1%2Bcu134-py3-none-manylinux_2_28_x86_64.whl"
+        "#sha256=f9a07c6a362c9ff88643374ee3dc7fa225e8a4204ccae535d7f80dfc3aba05a0"
+        if IS_BLACKWELL else
+        "https://download-r2.pytorch.org/whl/cu130/"
+        "torchaudio-2.11.0%2Bcu130-cp311-cp311-manylinux_2_28_x86_64.whl"
+        "#sha256=f6e1e3ab31abfa81f5c8801a0eab769d5308514dc644bb39dcf0a9057f364f16"
+    )
     image = image.run_commands(
-        "uv pip install --system "
-        f"torchaudio=={TORCH_VERSION} "
-        f"--index-url https://download.pytorch.org/whl/{TORCH_CUDA_INDEX}",
+        "uv pip install --system --no-deps " + shlex.quote(foley_audio_wheel),
         "python -c " + shlex.quote(
             "from importlib.metadata import version; from pathlib import Path; "
             "Path('/tmp/foley-torch-constraints.txt').write_text(''.join("
