@@ -18,6 +18,24 @@ WORKFLOW = "custom-pika-relay-foley"
 GRAPH = "/root/comfy/ComfyUI/user/default/workflows/custom-pika-relay-foley/video_pika_relay_foley_api.json"
 
 
+UHD_WHEEL = ("https://files.pythonhosted.org/packages/1d/eb/"
+             "758cb2e9205c3c096d52ab0056fe5cb801f41d2a5c3a5540559070c125f2/"
+             "cvcuda_cu13-0.20.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+             "#sha256=0adb51c30f79f8a4d3194e07ccd3b7907bf184ad1d7802564dc78d46090b75ef")
+
+
+def _accept_graph(data, uhd_ab=False):
+    graph = json.loads(data)
+    if uhd_ab:
+        node = graph["uhd"]
+        if (node["class_type"], node["inputs"].get("upscale_method"),
+                node["inputs"].get("crop")) != ("ImageScale", "lanczos", "center"):
+            raise ValueError("UHD trial requires the original center-crop Lanczos graph")
+        node["class_type"] = "CaruUhdPillowAB"
+        del node["inputs"]["upscale_method"], node["inputs"]["crop"]
+    return graph
+
+
 def _wire_result(report):
     """Serialize before remote RPC so clients need no Torch classes."""
     return json.dumps(report,ensure_ascii=False)
@@ -99,7 +117,7 @@ def _schema(graph,info,check_models=False):
     return requirements
 
 
-def _cpu_check():
+def _cpu_check(uhd_ab=False):
     import importlib.metadata as md
     import tempfile, time
     from pathlib import Path
@@ -122,7 +140,7 @@ def _cpu_check():
         assert wave["waveform"].shape==(1,1,248000)
         with log_path.open("w") as log:
             proc,info=_launch(log,"/tmp/video-accept-cpu-output",True)
-            graph=json.loads(Path(GRAPH).read_text())
+            graph=_accept_graph(Path(GRAPH).read_text(), uhd_ab)
             node_types=_schema(graph,info,True)
             return {"ok":True,"schema":node_types,"seconds":time.monotonic()-started,"cached_files":links,
                     "cuda_build":torch.version.cuda,"cpu_ops_verified":True,
@@ -160,7 +178,24 @@ def _link_models():
     return len(conf["models"])
 
 
-def _gpu_check(run_id):
+def _uhd_probe():
+    """Model-free on-device preflight, no Volume or network for inputs."""
+    import importlib.metadata as md
+    import torch
+    if torch.cuda.device_count() != 1 or not any(x in torch.cuda.get_device_name(0) for x in ("B200", "B300")):
+        raise RuntimeError("Unexpected GPU allocation")
+    run = subprocess.run([sys.executable, "/root/comfy/ComfyUI/custom_nodes/caru_video_uhd/probe.py"],
+                         capture_output=True, text=True, timeout=100)
+    if run.returncode:
+        raise RuntimeError("UHD model-free probe failed: " + (run.stdout+run.stderr)[-4000:])
+    receipts = [json.loads(line.split("UHD_AB ",1)[1]) for line in run.stdout.splitlines() if "UHD_AB {" in line]
+    if len(receipts)!=2 or any(r.get("equal") is not True for r in receipts):
+        raise RuntimeError("Missing UHD preflight comparison evidence")
+    return _wire_result({"ok":True,"tests":receipts,"versions":{p:md.version(p)
+                         for p in ("torch","Pillow","numpy","cvcuda-cu13")}})
+
+
+def _gpu_check(run_id, uhd_ab=False):
     import hashlib, json, os, pathlib, subprocess, threading, time, traceback, uuid
     from fractions import Fraction
     import torch
@@ -199,6 +234,8 @@ def _gpu_check(run_id):
     try:
         if torch.cuda.device_count()!=1 or "B200" not in torch.cuda.get_device_name(0) and "B300" not in torch.cuda.get_device_name(0):
             raise RuntimeError("Unexpected GPU allocation")
+        if uhd_ab:
+            report["uhd_preflight"]=json.loads(_uhd_probe())
         report["actual_gpu"]=torch.cuda.get_device_name(0)
         report["hardware"]=subprocess.check_output(
             ["nvidia-smi","--query-gpu=name,driver_version,memory.total","--format=csv,noheader"],text=True).strip()
@@ -211,7 +248,7 @@ def _gpu_check(run_id):
         with (root/"comfy.log").open("w") as log:
             t=time.monotonic();proc,info=_launch(log,output,False);report["stages"]["startup"]=time.monotonic()-t
             print("VIDEO startup",report["stages"]["startup"],flush=True)
-            graph=json.loads(pathlib.Path(GRAPH).read_text())
+            graph=_accept_graph(pathlib.Path(GRAPH).read_text(), uhd_ab)
             report["schema"]=_schema(graph,info,True)
             graph["final"]["inputs"]["filename_prefix"]="video/accept-natural-stream"
             client=uuid.uuid4().hex
@@ -260,6 +297,14 @@ def _gpu_check(run_id):
         files=list(output.rglob("*.mp4"))
         if len(files)!=1:
             raise RuntimeError(f"Expected one output video, got {len(files)}")
+        if uhd_ab:
+            rows=[line.split("UHD_AB ",1)[1] for line in (root/"comfy.log").read_text(errors="replace").splitlines()
+                  if "UHD_AB {" in line]
+            if len(rows)!=1:
+                raise RuntimeError("Missing or duplicate UHD A/B receipt")
+            report["uhd_ab"]=json.loads(rows[0])
+            if report["uhd_ab"]["equal"] is not True or report["uhd_ab"]["frames"]!=124:
+                raise RuntimeError("UHD A/B did not check every original frame")
         report["output"]=str(files[0].relative_to(root))
         report["ok"]=True
     except BaseException as exc:
@@ -292,29 +337,45 @@ def _gpu_check(run_id):
 def main():
     import modal
     parser=argparse.ArgumentParser()
-    parser.add_argument("--stage",choices=("cpu","gpu"),required=True)
+    parser.add_argument("--stage",choices=("cpu","gpu","uhd-probe"),required=True)
     parser.add_argument("--run-id",required=True)
     parser.add_argument("--record",required=True)
+    parser.add_argument("--uhd-ab", action="store_true",
+                        help="Isolated CV-CUDA vs Pillow same-frame test; never changes production graphs")
     args=parser.parse_args()
+    if args.stage=="uhd-probe":
+        args.uhd_ab=True
     record=Path(args.record).resolve()
     record.mkdir(parents=True,exist_ok=True)
     commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
     files=[ROOT/"workflows"/WORKFLOW/"models.json",
            ROOT/"workflows"/WORKFLOW/"video_pika_relay_foley_api.json",
            Path(__file__).resolve()]
+    if args.uhd_ab:
+        files.extend((ROOT/"vendor_nodes"/"caru_video_uhd"/name) for name in ("__init__.py","probe.py"))
     (record/"intent.json").write_text(json.dumps({
         "run_id":args.run_id,"stage":args.stage,"source_commit":commit,
         "files":{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
-        "sdk":modal.__version__,"python":sys.version,
-        "gpu":"B200+" if args.stage=="gpu" else None,
-        "timeout":1200 if args.stage=="gpu" else 300,"retries":0,
+        "sdk":modal.__version__,"python":sys.version,"uhd_ab":args.uhd_ab,
+        "gpu":"B200+" if args.stage!="cpu" else None,
+        "timeout":{"gpu":1200,"cpu":300,"uhd-probe":120}[args.stage],"retries":0,
         "volume":"comfy-video-accept-1230-01" if args.stage=="gpu" else None,
     },indent=2),encoding="utf8")
     os.environ.update(WORKFLOW=WORKFLOW,COMFYUI_DELIVERY_MODE="cpu",COMFYUI_RUNTIME_PROFILE="batch",
                       COMFYUI_SNAPSHOT_MODE="off",COMFYUI_WARMUP_MODE="off")
     from comfyui import image
+    if args.uhd_ab:
+        import shlex
+        image = image.run_commands("uv pip install --system --no-deps --only-binary :all: "
+                                   + shlex.quote(UHD_WHEEL)).add_local_dir(
+            ROOT/"vendor_nodes"/"caru_video_uhd",
+            "/root/comfy/ComfyUI/custom_nodes/caru_video_uhd", copy=True)
     app=modal.App("comfy-video-accept-"+args.stage+"-"+args.run_id)
-    if args.stage=="cpu":
+    if args.stage=="uhd-probe":
+        f=app.function(image=image,serialized=True,gpu="B200+",cpu=4,memory=8192,min_containers=0,
+                       max_containers=1,retries=0,timeout=120,startup_timeout=300,
+                       scaledown_window=5,single_use_containers=True)(_uhd_probe)
+    elif args.stage=="cpu":
         model=modal.Volume.from_name("model-store",version=2)
         f=app.function(image=image,serialized=True,cpu=2,memory=8192,min_containers=0,max_containers=1,
                          volumes={"/data":model.with_mount_options(sub_path="/comfyui")},
@@ -329,7 +390,12 @@ def main():
     with modal.enable_output(), app.run():
         (record/"app-id.txt").write_text(app.app_id)
         print("ACCEPT APP",app.app_id,flush=True)
-        call=f.spawn() if args.stage=="cpu" else f.spawn(args.run_id)
+        if args.stage=="uhd-probe":
+            call=f.spawn()
+        elif args.stage=="cpu":
+            call=f.spawn(args.uhd_ab)
+        else:
+            call=f.spawn(args.run_id,args.uhd_ab)
         (record/"call-id.txt").write_text(call.object_id)
         print("ACCEPT CALL",call.object_id,flush=True)
         wire=call.get()
