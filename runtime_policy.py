@@ -57,6 +57,19 @@ def resolve_policy(workflow, config, env=None):
     return RuntimePolicy(profile, snapshot, seconds, warmup)
 
 
+def resolve_ming_residency(workflow, gpu, env=None):
+    """Only opt in for the dedicated Ming workflow and compatible single GPU."""
+    if workflow != "custom-ming-design-layer":
+        return "single"
+    env = os.environ if env is None else env
+    mode = env.get("MING_RESIDENCY", "single")
+    if mode not in ("single", "dual"):
+        raise ValueError("MING_RESIDENCY must be single or dual")
+    if mode == "dual" and gpu.strip().upper() not in {"B200", "B200+", "B300"}:
+        raise ValueError("MING_RESIDENCY=dual requires one B200/B200+/B300")
+    return mode
+
+
 def log_event(event, **fields):
     print(json.dumps({"event": event, "container_id": os.getenv("MODAL_TASK_ID"),
                       "time": time.time(), **fields}, ensure_ascii=False), flush=True)

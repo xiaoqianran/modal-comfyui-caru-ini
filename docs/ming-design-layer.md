@@ -258,3 +258,93 @@ manifest readback. PC2 evidence includes artifacts, two intent records
 (selector correction before GPU call), contact sheet, cross-GPU comparison
 and release receipt. Shared weight cache preserved. No public upload.
 The default pipeline and GPU selection remain unchanged.
+
+## Optional BF16 dual-resident cache (single B200+)
+
+The default remains one active model on PRO6000. For a long, serial
+batch, opt in explicitly to keep both independent author checkpoints on
+the same GPU:
+
+```powershell
+$env:WORKFLOW='custom-ming-design-layer'
+$env:MODAL_GPU='B200+'
+$env:MING_RESIDENCY='dual'
+$env:COMFYUI_SNAPSHOT_MODE='off'
+# Deploy only with separate authorization:
+uv run modal deploy comfyui.py
+```
+
+The setting is baked into the workflow-specific image environment and
+deployment identity. Dual mode only accepts one B200/B200+/B300, disables
+the two-Comfy-server configuration on explicit B300, and rejects GPU
+Snapshot (not yet tested). Do not execute simultaneous independent model
+inferences. The existing process lock serializes author engines.
+
+Memory admission requires a single BF16-capable B200/B300 with at least
+170 GiB visible, current cached checkpoint file sizes plus 24 GiB load
+reserve (both checkpoints on first load), and 16 GiB free before/after
+generation. All registered parameters must remain on CUDA:0, with no
+CPU/disk device map or offload hook, no meta tensors, and only small CPU
+bookkeeping buffers permitted. The pipeline's actual registered VAE and
+transformer must match those inspected. Real unique parameter-storage
+bytes, dtype, stable object and storage fingerprints, CUDA memory
+statistics, and load counts are logged. Any exception invalidates the
+cache until worker restart: no hidden unload/reload, quantization,
+offload, or fallback. No cross-checkpoint internal weight aliasing.
+
+### One bounded B200+ dual-resident acceptance (2026-12-30)
+
+A single B200 (SM100, not B300) ran three sequential grouped prompts in
+one Comfy process; same source prompts, BF16, 12 steps, native 2K Design
+and 1024 Layer, two images/four ordered layers each. Cold pair used
+seeds 42/43; hot pairs 44/45 and 46/47 to prevent stale prompt-cache hits.
+Same base graph SHA as the prior B200 comparison; output path prefixes
+and later seeds differ. No automatic retries, no service deployment, GPU
+function deadline 900s.
+
+| HTTP prompt pair, seconds | Design 1 / 2 | Layer 1 / 2 | Total |
+| --- | ---: | ---: | ---: |
+| Cold 42/43 | 26.676 / 6.874 | 26.514 / 25.886 | 194.951 |
+| Hot 44/45 | 6.872 / 6.863 | 25.868 / 25.861 | 69.742 |
+| Hot 46/47 | 6.874 / 6.872 | 25.926 / 25.894 | 70.173 |
+
+One Design load (50.968s); one Layer load (53.796s) for all twelve
+generation calls. The 24 before/after residency events confirm both
+identities and CUDA storages remain unchanged from first Layer through
+both hot pairs. Actual unique BF16 CUDA weight storage:
+Design 49,715,695,336 B (16,342 registered parameters); Layer
+49,715,710,696 B (16,344 registered parameters). Combined ~92.60 GiB;
+both reported 464 B CUDA buffers, no CPU buffers. This is measured
+parameter storage, not the HF package file size. Peak sampled VRAM
+122,228 MiB (~119.36 GiB), peak torch allocated 121,730,466,540 B,
+peak torch reserved 127,238,406,144 B, minimum free at admission gates
+63,347,687,424 B (~59.00 GiB), cgroup RAM peak 23.775 GiB.
+Cache link 7.822s, server start 9.014s, total GPU function wall
+352.886s (six images + 24 layers).
+
+Hot pairs average 69.957s or 34.979 seconds per complete image plus
+four layers. Prior single-active B200 pair HTTP timing was 233.561s;
+hot dual-resident pair is ~70% shorter but this compares a warmed
+worker with a cold pair, not a matched hot-single A/B. Cold pair
+194.951s versus prior 233.561s reflects different cold load times too.
+The validated improvement is avoiding all repeated model loads while
+keeping quality settings unchanged, not a general per-kernel speedup.
+
+30/30 PNGs locally decoded, with expected sizes and ordered distinct
+layers, nonempty alpha data and meaningful transparency per layer
+group; all 31 payloads including engine log SHA/size verified
+(55,907,347 bytes). Exact same-seed cold pair versus prior single-active
+B200: **10/10 decoded RGBA images pixel-identical**, all channel MAE=0.
+PNG file SHA differs because graph metadata/output prefixes differ.
+This establishes pixel equivalence for the matched test, not other
+seeds/hardware. Visual review of all three contact sheets shows the
+same storyboard-strip issue in most images, with one single-scene
+mountain greenhouse in pair 2; the prompt itself remains a content
+quality limitation.
+
+App `ap-6fU48o20srUsyzo2Zf12Jn` stopped; owned/account-wide containers
+independently empty, run-specific Volume removed after verified readback.
+PC2 holds the three contact sheets, all PNGs, manifest, pixel comparison
+and release evidence. No public upload. The optional mode's model-cache
+logic was GPU-tested at `c8bd253`; normal deployment environment wiring
+was checked locally without a new GPU or deployed endpoint.

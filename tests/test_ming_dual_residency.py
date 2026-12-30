@@ -78,6 +78,18 @@ class DualResidentTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 validate_admission(*args)
 
+    def test_deployment_mode_requires_explicit_compatible_gpu(self):
+        from runtime_policy import resolve_ming_residency
+        workflow = "custom-ming-design-layer"
+        self.assertEqual(resolve_ming_residency(workflow, "RTX-PRO-6000", {}), "single")
+        self.assertEqual(resolve_ming_residency(workflow, "B200+", {}), "single")
+        for gpu in ("B200", "B200+", "B300"):
+            self.assertEqual(resolve_ming_residency(workflow, gpu, {"MING_RESIDENCY":"dual"}), "dual")
+        for gpu in ("RTX-PRO-6000", "B200:2", "L40S"):
+            with self.assertRaises(ValueError):
+                resolve_ming_residency(workflow, gpu, {"MING_RESIDENCY":"dual"})
+        self.assertEqual(resolve_ming_residency("custom-pika-relay-foley", "B300", {"MING_RESIDENCY":"dual"}), "single")
+
     def test_inspector_disallows_unexpected_parameter_device_and_offload(self):
         model=Mock()
         model.named_modules.return_value=[("root",SimpleNamespace(_hf_hook=SimpleNamespace(offload=True)))]

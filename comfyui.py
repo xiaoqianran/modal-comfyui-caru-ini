@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import modal
 
-from runtime_policy import resolve_policy, log_event, wait_for_server, stop_process
+from runtime_policy import resolve_policy, resolve_ming_residency, log_event, wait_for_server, stop_process
 from storage.delivery import DEFAULT_VOLUME, token, build_receipt, publish_receipt, receipt_key, validate_receipt
 
 # Modal 镜像构建与应用声明顺序（必须保持）：
@@ -77,10 +77,13 @@ MODAL_REGIONS = [region.strip() for region in os.getenv("MODAL_REGION", "").spli
 IS_BLACKWELL = GPU_TYPE.strip().upper() in {"B200", "B200+", "B300"}
 HIGH_VRAM_GPUS = {"H200", "B200", "B200+", "B300", "RTX-PRO-6000", "RTX PRO 6000", "RTX PRO 6000 BLACKWELL"}
 HIGH_VRAM = (GPU_TYPE.strip().upper() in HIGH_VRAM_GPUS or model_config.get("highvram", False)) and not model_config.get("disable_highvram", False)
-DUAL_COMFYUI = GPU_TYPE.strip().upper() == "B300"
+MING_RESIDENCY = resolve_ming_residency(WORKFLOW, GPU_TYPE)
+DUAL_COMFYUI = GPU_TYPE.strip().upper() == "B300" and MING_RESIDENCY != "dual"
 COMFY_PORTS = (8000, 8001) if DUAL_COMFYUI else (8000,)
 COMFY_VER = os.getenv("COMFY_VER") or model_config.get("comfy_version")
 POLICY = resolve_policy(WORKFLOW, model_config)
+if MING_RESIDENCY == "dual" and POLICY.snapshot != "off":
+    raise ValueError("Ming dual residency has not been validated with GPU Snapshot")
 DELIVERY_MODE = os.getenv("COMFYUI_DELIVERY_MODE", "legacy")
 if DELIVERY_MODE not in ("legacy", "cpu"):
     raise ValueError("COMFYUI_DELIVERY_MODE must be legacy or cpu")
@@ -97,6 +100,8 @@ def _deployment_version():
               "model_volume": os.getenv("MODEL_VOLUME_NAME", "model-store"),
               "gpu": GPU_TYPE, "regions": MODAL_REGIONS, "comfy_ver": COMFY_VER,
               "policy": vars(POLICY), "delivery": DELIVERY_MODE}
+    if WORKFLOW == "custom-ming-design-layer":
+        config["ming_residency"] = MING_RESIDENCY
     digest.update(json.dumps(config, sort_keys=True).encode("utf-8"))
     paths = [root_dir / name for name in ("comfyui.py", "runtime_policy.py",
              "storage/delivery.py", "storage/execution.py", "storage/output_formats.py", "storage/hf_sync.py",
@@ -533,6 +538,8 @@ image = image.uv_pip_install("boto3", "imageio-ffmpeg").add_local_file(
        "COMFYUI_APP_NAME": APP_NAME, "COMFYUI_OUTPUT_VOLUME_NAME": OUTPUT_VOLUME_NAME,
        "COMFYUI_DELIVERY_MODE": DELIVERY_MODE,
        "COMFYUI_DEPLOYMENT_VERSION": DEPLOYMENT_VERSION})
+if WORKFLOW == "custom-ming-design-layer":
+    image = image.env({"MING_RESIDENCY": MING_RESIDENCY})
 # Optional private UHD parity probe. All build steps must precede runtime mounts.
 if WORKFLOW == "custom-pika-relay-foley" and os.getenv("COMFYUI_VIDEO_UHD_AB") == "1":
     from vendor_nodes.caru_video_uhd import UHD_WHEEL
