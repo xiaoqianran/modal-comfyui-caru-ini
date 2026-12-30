@@ -533,6 +533,24 @@ image = image.uv_pip_install("boto3", "imageio-ffmpeg").add_local_file(
        "COMFYUI_APP_NAME": APP_NAME, "COMFYUI_OUTPUT_VOLUME_NAME": OUTPUT_VOLUME_NAME,
        "COMFYUI_DELIVERY_MODE": DELIVERY_MODE,
        "COMFYUI_DEPLOYMENT_VERSION": DEPLOYMENT_VERSION})
+# Optional private UHD parity probe. All build steps must precede runtime mounts.
+if WORKFLOW == "custom-pika-relay-foley" and os.getenv("COMFYUI_VIDEO_UHD_AB") == "1":
+    from vendor_nodes.caru_video_uhd import UHD_WHEEL
+    wheel_url, expected_hash = UHD_WHEEL.split("#sha256=")
+    wheel_path = "/tmp/" + wheel_url.rsplit("/", 1)[-1]
+    fetch = ("import hashlib, urllib.request; from pathlib import Path; "
+             f"p=Path({wheel_path!r}); urllib.request.urlretrieve({wheel_url!r}, p); "
+             f"assert hashlib.file_digest(p.open('rb'), 'sha256').hexdigest() == {expected_hash!r}; "
+             f"print('CV-CUDA wheel SHA256 verified: {expected_hash}')")
+    image = image.run_commands(
+        "python -c " + shlex.quote(fetch),
+        "uv pip install --system --no-deps --only-binary :all: " + shlex.quote(wheel_path),
+        "rm " + shlex.quote(wheel_path),
+    ).add_local_dir(
+        root_dir / "vendor_nodes" / "caru_video_uhd",
+        "/root/comfy/ComfyUI/custom_nodes/caru_video_uhd", copy=True,
+    )
+
 # runtime_policy is imported when Modal deserializes this source module.
 image = image.add_local_python_source("runtime_policy", "storage.delivery", "storage.execution", "storage.output_formats")
 

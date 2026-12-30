@@ -2,6 +2,11 @@
 import json
 import time
 
+UHD_WHEEL = ("https://files.pythonhosted.org/packages/1d/eb/"
+             "758cb2e9205c3c096d52ab0056fe5cb801f41d2a5c3a5540559070c125f2/"
+             "cvcuda_cu13-0.20.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+             "#sha256=0adb51c30f79f8a4d3194e07ccd3b7907bf184ad1d7802564dc78d46090b75ef")
+
 
 def crop_box(w, h, width, height):
     """Use ComfyUI's symmetric center crop and Python round (do not floor)."""

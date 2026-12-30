@@ -21,6 +21,15 @@ class VideoUhdTests(unittest.TestCase):
         self.assertIn("#sha256=", UHD_WHEEL)
         self.assertIn("cu13", UHD_WHEEL)
 
+    def test_image_build_precedes_runtime_mounts(self):
+        source = (ROOT / "comfyui.py").read_text(encoding="utf8")
+        build = source.index('os.getenv("COMFYUI_VIDEO_UHD_AB") == "1"')
+        mounts = source.index('image = image.add_local_python_source("runtime_policy"')
+        self.assertLess(build, mounts)
+        self.assertIn('hashlib.file_digest', source[build:mounts])
+        self.assertIn('copy=True', source[build:mounts])
+        self.assertIn('WORKFLOW == "custom-pika-relay-foley"', source[build-100:mounts])
+
     def test_rejects_incompatible_baseline(self):
         graph = json.loads(BASE.read_text(encoding="utf8"))
         graph["uhd"]["inputs"]["crop"]="disabled"

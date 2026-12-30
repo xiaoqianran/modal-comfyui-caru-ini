@@ -18,10 +18,7 @@ WORKFLOW = "custom-pika-relay-foley"
 GRAPH = "/root/comfy/ComfyUI/user/default/workflows/custom-pika-relay-foley/video_pika_relay_foley_api.json"
 
 
-UHD_WHEEL = ("https://files.pythonhosted.org/packages/1d/eb/"
-             "758cb2e9205c3c096d52ab0056fe5cb801f41d2a5c3a5540559070c125f2/"
-             "cvcuda_cu13-0.20.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
-             "#sha256=0adb51c30f79f8a4d3194e07ccd3b7907bf184ad1d7802564dc78d46090b75ef")
+from vendor_nodes.caru_video_uhd import UHD_WHEEL
 
 
 def _accept_graph(data, uhd_ab=False):
@@ -191,7 +188,8 @@ def _uhd_probe():
     receipts = [json.loads(line.split("UHD_AB ",1)[1]) for line in run.stdout.splitlines() if "UHD_AB {" in line]
     if len(receipts)!=2 or any(r.get("equal") is not True for r in receipts):
         raise RuntimeError("Missing UHD preflight comparison evidence")
-    return _wire_result({"ok":True,"tests":receipts,"versions":{p:md.version(p)
+    return _wire_result({"ok":True,"tests":receipts,"hardware":subprocess.check_output(["nvidia-smi","--query-gpu=name,driver_version,memory.total","--format=csv,noheader"],text=True).strip(),
+                         "cuda_build":torch.version.cuda,"capability":torch.cuda.get_device_capability(0),"versions":{p:md.version(p)
                          for p in ("torch","Pillow","numpy","cvcuda-cu13")}})
 
 
@@ -348,7 +346,7 @@ def main():
     record=Path(args.record).resolve()
     record.mkdir(parents=True,exist_ok=True)
     commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
-    files=[ROOT/"workflows"/WORKFLOW/"models.json",
+    files=[ROOT/"comfyui.py",ROOT/"workflows"/WORKFLOW/"models.json",
            ROOT/"workflows"/WORKFLOW/"video_pika_relay_foley_api.json",
            Path(__file__).resolve()]
     if args.uhd_ab:
@@ -363,13 +361,9 @@ def main():
     },indent=2),encoding="utf8")
     os.environ.update(WORKFLOW=WORKFLOW,COMFYUI_DELIVERY_MODE="cpu",COMFYUI_RUNTIME_PROFILE="batch",
                       COMFYUI_SNAPSHOT_MODE="off",COMFYUI_WARMUP_MODE="off")
+    # Set the acceptance-only image option before importing the composed image.
+    os.environ["COMFYUI_VIDEO_UHD_AB"] = "1" if args.uhd_ab else "0"
     from comfyui import image
-    if args.uhd_ab:
-        import shlex
-        image = image.run_commands("uv pip install --system --no-deps --only-binary :all: "
-                                   + shlex.quote(UHD_WHEEL)).add_local_dir(
-            ROOT/"vendor_nodes"/"caru_video_uhd",
-            "/root/comfy/ComfyUI/custom_nodes/caru_video_uhd", copy=True)
     app=modal.App("comfy-video-accept-"+args.stage+"-"+args.run_id)
     if args.stage=="uhd-probe":
         f=app.function(image=image,serialized=True,gpu="B200+",cpu=4,memory=8192,min_containers=0,
