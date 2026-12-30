@@ -348,3 +348,63 @@ PC2 holds the three contact sheets, all PNGs, manifest, pixel comparison
 and release evidence. No public upload. The optional mode's model-cache
 logic was GPU-tested at `c8bd253`; normal deployment environment wiring
 was checked locally without a new GPU or deployed endpoint.
+
+### Warm serial scheduling ABBA (2026-12-30)
+
+One B200+ request allocated NVIDIA B200 (SM100), with both BF16
+checkpoints resident in a single Comfy process. Same two prompts,
+seeds, checkpoints, 12 steps, 2048² Design and four native 1024² RGBA
+layers per image. Each schedule uses the native SaveImage node's IMAGE
+return value to enforce save-before-next-stage dependencies, plus three
+test-only seed gates; no extra image copying or file transfers.
+
+A: Design1 → Design2 → Layer1 → Layer2.
+B: Design1 → Layer1 → Design2 → Layer2.
+
+One cold warmup (seeds 40/41), then A1/B1/B2/A2 (matched seed groups
+42/43 and 44/45). The test-only server flag `--cache-none` disables
+graph-result caching, not the author model cache. CPU schema, pinned
+66-file cache and a real repeated tiny SaveImage/gate graph passed
+before GPU execution: the probe produced four distinct filenames in
+two identical executions. The 40 pre/post residency events independently
+verified the actual model ordering, identity fingerprints and exactly
+two model loads over all five prompts.
+
+| Trial | Seeds | First complete image + 4 layers saved | Both images + 8 layers saved |
+| --- | --- | ---: | ---: |
+| Warmup A (cold, excluded) | 40/41 | 220.857s | 250.807s |
+| A1 | 42/43 | 47.406s | 77.248s |
+| B1 | 42/43 | 38.292s | 76.958s |
+| B2 | 44/45 | 38.304s | 77.179s |
+| A2 | 44/45 | 47.291s | 77.204s |
+| Mean A (hot) | | 47.348s | 77.226s |
+| Mean B (hot) | | 38.298s | 77.069s |
+
+B reduces first-result save-ready time by 9.05s (19.1%) with negligible
+total-time difference (0.157s, 0.20%). First-ready measures native
+server-side completion of the first five PNG writes, not client download
+or network latency. Both schedules perform the same neural work:
+hot Design ~7.33–7.41s and Layer ~28.00–28.11s. This is serial
+scheduling, not a GPU kernel or simultaneous-CUDA-stream speedup.
+
+All 50 PNGs (including warmup) decoded with expected sizes, ordering,
+alpha and nonempty data; all 51 manifest payloads including engine log
+verified by byte count and SHA-256 (90,906,005 bytes). Across the two
+matched A/B groups, all 20/20 decoded RGBA pairs were pixel-identical
+(all per-channel MAE=0). Total GPU function wall 579.174s (within 900s
+cap); sampled peak VRAM 122,198 MiB (~119.33 GiB), cgroup RAM 23.768 GiB.
+Torch peak allocated 121,730,466,540 B; minimum measured admission-gate
+free 63,379,144,704 B. These are memory measurements, not SM/Tensor Core
+activity, bandwidth saturation or GPU utilization counters. Concurrent
+CUDA execution was not tested.
+
+For interactive dual residency, B is preferred if the caller values
+first-result readiness; A remains useful with the single-active-model
+cache to avoid repeated checkpoint replacement. The experiment did not
+change production scheduling or run additional GPU tests.
+
+App `ap-k5AwJUg7NdpiysLnfUSyY3` stopped, owned and account-wide
+containers independently confirmed empty, temporary result Volume
+deleted only after verified readback. The 50 PNGs, manifest, pixel
+comparison, exact harness/probe source, and closeout remain on PC2.
+No deployment or public upload.
