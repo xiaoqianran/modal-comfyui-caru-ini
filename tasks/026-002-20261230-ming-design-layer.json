@@ -1,0 +1,26 @@
+{
+  "name": "026-002-20261230-ming-design-layer",
+  "mode": "batch",
+  "steps": [
+    {
+      "id": "ming",
+      "endpoint": "ming",
+      "workflow": "workflows/custom-ming-design-layer/ming_design_layer_api.json",
+      "set": {
+        "10.prompt": "A clean editorial poster of a contemporary seaside bookstore at sunrise, layered illustration: sunlit sky, distant hills, storefront and foreground potted plants. Four coherent depth layers. No text, no watermark.",
+        "10.width": 2048,
+        "10.height": 2048,
+        "10.seed": 42,
+        "20.num_layers": 4,
+        "20.specification": "",
+        "20.seed": 42,
+        "30.filename_prefix": "ming/design",
+        "40.filename_prefix": "ming/layer"
+      },
+      "output_nodes": [
+        "30",
+        "40"
+      ]
+    }
+  ]
+}

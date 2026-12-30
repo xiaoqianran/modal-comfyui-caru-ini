@@ -1,0 +1,409 @@
+{
+  "gpu": "RTX-PRO-6000",
+  "disable_highvram": true,
+  "runtime": {
+    "profile": "batch",
+    "snapshot": "off",
+    "scaledown_window": 60,
+    "warmup": "off"
+  },
+  "models": [
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "config.json",
+      "model_dir": "ming-image/0.2-design"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "connector/config.json",
+      "model_dir": "ming-image/0.2-design/connector"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "connector/generation_config.json",
+      "model_dir": "ming-image/0.2-design/connector"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "connector/model-00001-of-00002.safetensors",
+      "model_dir": "ming-image/0.2-design/connector"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "connector/model-00002-of-00002.safetensors",
+      "model_dir": "ming-image/0.2-design/connector"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "connector/model.safetensors.index.json",
+      "model_dir": "ming-image/0.2-design/connector"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/config.json",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/model-00001-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/model-00002-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/model-00003-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/model-00004-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/model-00005-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/model-00006-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/model-00007-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/model.safetensors.index.json",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/preprocessor_config.json",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/special_tokens_map.json",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/tokenizer.json",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mllm/tokenizer_config.json",
+      "model_dir": "ming-image/0.2-design/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mlp/config.json",
+      "model_dir": "ming-image/0.2-design/mlp"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "mlp/model.safetensors",
+      "model_dir": "ming-image/0.2-design/mlp"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "scheduler/scheduler_config.json",
+      "model_dir": "ming-image/0.2-design/scheduler"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "transformer/config.json",
+      "model_dir": "ming-image/0.2-design/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "transformer/diffusion_pytorch_model-00001-of-00005.safetensors",
+      "model_dir": "ming-image/0.2-design/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "transformer/diffusion_pytorch_model-00002-of-00005.safetensors",
+      "model_dir": "ming-image/0.2-design/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "transformer/diffusion_pytorch_model-00003-of-00005.safetensors",
+      "model_dir": "ming-image/0.2-design/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "transformer/diffusion_pytorch_model-00004-of-00005.safetensors",
+      "model_dir": "ming-image/0.2-design/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "transformer/diffusion_pytorch_model-00005-of-00005.safetensors",
+      "model_dir": "ming-image/0.2-design/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "transformer/diffusion_pytorch_model.safetensors.index.json",
+      "model_dir": "ming-image/0.2-design/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "vae/config.json",
+      "model_dir": "ming-image/0.2-design/vae"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "revision": "3538f4c311cf8f5256d631ddb7f47793f741aa2e",
+      "filename": "vae/diffusion_pytorch_model.safetensors",
+      "model_dir": "ming-image/0.2-design/vae"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "config.json",
+      "model_dir": "ming-image/0.2-design-layer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "connector/config.json",
+      "model_dir": "ming-image/0.2-design-layer/connector"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "connector/generation_config.json",
+      "model_dir": "ming-image/0.2-design-layer/connector"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "connector/model-00001-of-00002.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/connector"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "connector/model-00002-of-00002.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/connector"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "connector/model.safetensors.index.json",
+      "model_dir": "ming-image/0.2-design-layer/connector"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/config.json",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/model-00001-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/model-00002-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/model-00003-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/model-00004-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/model-00005-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/model-00006-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/model-00007-of-00007.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/model.safetensors.index.json",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/preprocessor_config.json",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/special_tokens_map.json",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/tokenizer.json",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mllm/tokenizer_config.json",
+      "model_dir": "ming-image/0.2-design-layer/mllm"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mlp/config.json",
+      "model_dir": "ming-image/0.2-design-layer/mlp"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "mlp/model.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/mlp"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "scheduler/scheduler_config.json",
+      "model_dir": "ming-image/0.2-design-layer/scheduler"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/config.json",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/diffusion_pytorch_model-00001-of-00009.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/diffusion_pytorch_model-00002-of-00009.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/diffusion_pytorch_model-00003-of-00009.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/diffusion_pytorch_model-00004-of-00009.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/diffusion_pytorch_model-00005-of-00009.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/diffusion_pytorch_model-00006-of-00009.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/diffusion_pytorch_model-00007-of-00009.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/diffusion_pytorch_model-00008-of-00009.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/diffusion_pytorch_model-00009-of-00009.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "transformer/diffusion_pytorch_model.safetensors.index.json",
+      "model_dir": "ming-image/0.2-design-layer/transformer"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "vae/config.json",
+      "model_dir": "ming-image/0.2-design-layer/vae"
+    },
+    {
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "revision": "8cee63bf56703672f8a3a3b0a92fb34b9424d1ec",
+      "filename": "vae/diffusion_pytorch_model.safetensors",
+      "model_dir": "ming-image/0.2-design-layer/vae"
+    }
+  ],
+  "models_ext": []
+}

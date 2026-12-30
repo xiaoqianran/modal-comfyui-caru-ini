@@ -1,0 +1,40 @@
+{
+  "11": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "reference.png"
+    }
+  },
+  "20": {
+    "class_type": "Ming02DesignLayerBF16",
+    "inputs": {
+      "image": [
+        "11",
+        0
+      ],
+      "num_layers": 4,
+      "specification": "",
+      "seed": 42,
+      "mask": [
+        "11",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Ming 0.2 Design-Layer · 4 ordered RGBA layers"
+    }
+  },
+  "40": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "20",
+        0
+      ],
+      "filename_prefix": "ming/layer"
+    },
+    "_meta": {
+      "title": "Save ordered native RGBA layer batch"
+    }
+  }
+}

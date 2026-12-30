@@ -459,6 +459,34 @@ if WORKFLOW in {
             copy=True,
         )
 # ============================================================================
+# Ming 0.2: author-native BF16 inference, since the Comfy repack lacks a
+# full-precision 0.2 Design text encoder and a published Layer workflow.
+# Keep this isolated to its dedicated workflow image; never upgrade CUDA Torch.
+if WORKFLOW == "custom-ming-design-layer":
+    ming_commit = "041945f5c36d20cbf0fc6debc0a810a747e19644"
+    image = image.run_commands(
+        "git init /opt/ming-image && "
+        f"git -C /opt/ming-image fetch --depth=1 https://github.com/inclusionAI/Ming-Image.git {ming_commit} && "
+        "git -C /opt/ming-image checkout --detach FETCH_HEAD && "
+        f"test $(git -C /opt/ming-image rev-parse HEAD) = {ming_commit}",
+        "python -c \"from importlib.metadata import version; "
+        "from pathlib import Path; Path('/tmp/ming-torch-constraints.txt').write_text("
+        "''.join(n+'=='+version(n)+chr(10) for n in ('torch','torchvision')))\"",
+        "uv pip install --system --only-binary=:all: "
+        "--constraint /tmp/ming-torch-constraints.txt "
+        "transformers==4.57.1 diffusers==0.36.0 accelerate==1.13.0 "
+        "safetensors==0.7.0 tokenizers==0.22.2 huggingface-hub==0.34.0 "
+        "peft==0.17.0 Pillow==10.4.0 requests==2.32.3 tqdm==4.67.1 "
+        "typing-extensions==4.15.0",
+        # CPU import gate: catches author API/dependency regressions before GPU.
+        "cd /opt/ming-image && python -c \"import infer, modeling_bailingmm2, "
+        "processing_bailingmm2; assert callable(infer.run_generation); "
+        "assert callable(infer.load_model_and_processor)\"",
+    ).add_local_dir(
+        root_dir / "vendor_nodes" / "ming_design_chain",
+        "/root/comfy/ComfyUI/custom_nodes/ming_design_chain",
+        copy=True,
+    )
 # Qwen-Image-2.1: fix missing os.memfd_create in ComfyUI only, without PYTHONPATH overrides.
 if WORKFLOW in {"comfyui-qwen-image-2-1", "comfyui-b300-image-video-suite"}:
     image = image.add_local_file(
@@ -554,6 +582,7 @@ def download_models():
     retries=0,
     max_containers=1,  # Hard cap: never start a second B300 container for this app.
     startup_timeout=1800 if WORKFLOW == "010-minimax-h3-b200plus-suite" else 300,
+    memory=(8192, 131072) if WORKFLOW == "custom-ming-design-layer" else None,
     gpu=GPU_TYPE,
     region=MODAL_REGIONS,
     volumes={
