@@ -408,3 +408,77 @@ containers independently confirmed empty, temporary result Volume
 deleted only after verified readback. The 50 PNGs, manifest, pixel
 comparison, exact harness/probe source, and closeout remain on PC2.
 No deployment or public upload.
+
+### True CUDA stream concurrency (2026-12-30)
+
+One separately authorized B200+ request allocated NVIDIA B200. It
+compared three images (seeds 42/43/44) in the same warm dual-resident
+process: serial Design1/Layer1/Design2/Layer2/Design3/Layer3 versus
+Design1 → (Design2 + Layer1) → (Design3 + Layer2) → Layer3.
+Separate CUDA streams and independent author models, processors and
+schedulers; same prompts, 12 steps, BF16 and native 2048²/1024²
+resolution. Both use the native Comfy PNG pixel conversion. Timings
+exclude loading, preheat and a separate representative profiling wave;
+include local output writes and memory/identity guards. No production
+concurrency change.
+
+The pinned author `ImageGenerator.sample` calls
+`generator=torch.manual_seed(seed)`, resetting shared RNG state.
+The private probe replaces exactly that expression with
+`torch.Generator(device='cpu').manual_seed(seed)` in the method's
+private test process; no global torch monkeypatch. CPU preflight
+verified 66 assets, actual source RNG audit (initialization, the generator,
+and inactive VAE stochastic branch), both VAE argmax profiles and
+scheduler stochastic_sampling=false. Three CPU BF16 noise cases were
+bit-exact and independent threaded generation preserved global CPU RNG.
+Production adapter remains unchanged.
+
+After preheating, incremental peak reserved/allocated storage measured
+Design 24,767,365,120 B and Layer 27,156,021,248 B. Each parallel wave's
+admission required 70,105,694,208 B free VRAM (these estimates, at least
+24 GiB each, plus 16 GiB reserve); actual free before the matched waves
+89,562,087,424 B and 89,494,978,560 B. Fail closed on inadequate
+headroom/output mismatch; no fallback/offload/retry.
+
+| Three-image warm trial | Serial | True concurrency |
+| --- | ---: | ---: |
+| First five PNGs locally ready | 37.091s | 41.818s |
+| Total 15 PNGs locally ready | 111.609s | 105.168s |
+| GPU busy % median (1s samples) | 100 (108 samples) | 100 (102 samples) |
+| GPU memory activity % median | 18 | 20 |
+
+Concurrent saves 6.441s total (5.77%) but increases first-ready latency
+4.728s (12.75%). Concurrent wave wall 33.867s/33.716s with CUDA event
+windows overlapping 11.417s/14.357s.
+
+Separate representative CUDA-only PyTorch profiler/CUPTI wave recorded
+61,787 and 66,973 kernel events on trace streams 13/17. Merging execution
+intervals per stream and intersecting yielded only **0.510631s actual
+cross-stream kernel overlap** across 44,567 intersection intervals in
+the ~34s profiled wave. Long overlapping CUDA event windows/host
+submissions thus do not equal concurrent kernel occupancy. The profile
+wave is excluded from the timed comparison. nvidia-smi GPU utilization
+is the fraction of its sample interval with kernel activity, and memory
+utilization is the time fraction with device-memory read/write activity;
+neither measures Tensor Core occupancy or HBM bandwidth saturation.
+
+Both checkpoint load counts remained one. Peak sampled VRAM
+146,722 MiB (~143.28 GiB), cgroup RAM 20.42 GiB; GPU function wall
+434.939s (within 900s). All 40 PNGs locally decoded and all 41 manifest
+payloads including compressed kernel trace SHA/size verified
+(81,087,252 bytes). Matched serial vs concurrent decoded RGBA
+15/15 pixel-identical; the isolated serial first two images and all
+eight layers also match the earlier original single-active B200 output
+10/10 pixel-for-pixel (all channel MAE=0). This validates these seeds and
+quality settings, not arbitrary model pairs/hardware. One matched trial
+per schedule, not a distribution.
+
+Recommendation: prefer serial interleaving for interactive first output.
+True concurrent execution only modestly helps this batch, delays first
+output and increases peak VRAM; do not enable it globally.
+
+App `ap-nSLkrdwpV4VcvgIF4L3nOS` stopped; owned and workspace-wide
+containers independently empty; temporary Volume deleted after verified
+readback. PNGs, manifest, compressed kernel trace, readback/pixel
+comparison and exact private harness remain on PC2.
+No production changes, new GPU allocation, deployment or public upload.
