@@ -1,0 +1,183 @@
+{
+  "last_node_id": 14,
+  "last_link_id": 3,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "CaruVecShape",
+      "title": "VecShape · 512",
+      "pos": [
+        55,
+        190
+      ],
+      "size": [
+        285,
+        100
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VEC_SHAPE",
+          "type": "VEC_SHAPE",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CaruVecShape"
+      },
+      "widgets_values": [
+        "reference.png"
+      ],
+      "color": "#244759"
+    },
+    {
+      "id": 2,
+      "type": "CaruDirect11",
+      "title": "Direct3D-V3 1.1 · 1024",
+      "pos": [
+        390,
+        190
+      ],
+      "size": [
+        285,
+        100
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "shape",
+          "type": "VEC_SHAPE",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "DIRECT11_MESH",
+          "type": "DIRECT11_MESH",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CaruDirect11"
+      },
+      "widgets_values": [],
+      "color": "#314969"
+    },
+    {
+      "id": 3,
+      "type": "CaruSupraTex",
+      "title": "SUPRA-Tex · 4096 PBR",
+      "pos": [
+        725,
+        190
+      ],
+      "size": [
+        285,
+        100
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "mesh",
+          "type": "DIRECT11_MESH",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            3
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CaruSupraTex"
+      },
+      "widgets_values": [],
+      "color": "#44365a"
+    },
+    {
+      "id": 14,
+      "type": "CaruInspect3D",
+      "title": "GLB · Result",
+      "pos": [
+        1060,
+        190
+      ],
+      "size": [
+        285,
+        100
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "artifact",
+          "type": "STRING",
+          "link": 3
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "CaruInspect3D"
+      },
+      "widgets_values": [],
+      "color": "#215342"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "VEC_SHAPE"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      0,
+      "DIRECT11_MESH"
+    ],
+    [
+      3,
+      3,
+      0,
+      14,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.9,
+      "offset": [
+        20,
+        15
+      ]
+    }
+  },
+  "version": 0.4
+}
