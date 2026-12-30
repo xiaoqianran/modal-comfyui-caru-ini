@@ -14,12 +14,15 @@ Prompt → Ming02DesignBF16 (2048², 12 steps, CFG 1)
 - Default: one RTX PRO 6000, original checkpoint precision BF16, no quantization,
   no approximation or sampling-step reduction. The original source image and
   all 4 separate PNG layers are saved. The layer model's native working bucket
-  is 1024; the author restores output to the original source size (2K by
-  default), which does not turn its internal 1024 synthesis into a native 2K
-  generation. No additional upscale is applied.
+  is 1024, and its author-defined output resize preserves the **aspect ratio**
+  within that working bucket, not the source's absolute dimensions. A 2048²
+  source therefore produces native 1024² layers. Non-square outputs follow
+  `bailingmm_utils.process_ratio`'s resize size in H,W order. No additional
+  upscale is applied; 2K-aligned layers would require an explicit separate
+  alpha-aware resample and must not be presented as native 2K.
 - The upstream Layer API returns a reconstructed composite followed by N layers.
   The node discards only that composite, verifies length/order, RGBA mode and
-  source-size equality, then emits a 4-channel IMAGE batch. The SaveImage node
+  author-native expected dimensions, then emits a 4-channel IMAGE batch. The SaveImage node
   writes one PNG per batch element in order. Missing alpha, wrong dimensions or
   missing layers fail rather than fabricating results.
 - The two original checkpoint packages have different parameter sets and are
@@ -90,11 +93,45 @@ learned padding / multi_frame_output=true, working 1024, 12 steps/CFG2; these
 are CPU configuration validations, not weight or engine execution.
 Offline tests establish graph links, exact revision and file layout, existing
 Task Runner plan, one-active-model eviction/retry semantics, layer-count and
-RGBA/source-size gates. They are not neural inference tests. No cloud image
-build, weight download, service deployment, GPU run, or production benchmark has
-been performed. First authorized scoped test should verify GPU identity, source
-version and exact model revisions; validate 1 original + 4 distinct layer files,
-mode/dimensions/order, native reconstruction fidelity, per-stage load and
-inference times, GPU peak, host memory peak, and independent resource release.
-Then compare against prior SGLang at identical source, settings, precision and
-hardware; separately measure single-stage batching vs combined graph.
+RGBA/author-native-size gates. They are not neural inference tests.
+
+### First single-card cloud acceptance (2026-12-30)
+
+- Model cache: 66/66 files verified, 118,072,755,162 bytes, 278.388s
+  modal-benchmark download/verification, 318.6s including existing downloader
+  manifest publication and remote cache verification (371 MB/s aggregate).
+- Private CPU image build/author import gate and actual Comfy server node
+  registration passed (ComfyUI 0.50.0, Python 3.11.17, Torch 2.14.1+cu130).
+  Two initial harness-only CPU failures (source hydration and temporary
+  user-directory existence) were corrected without any GPU use.
+- One private RTX PRO 6000 Blackwell Server Edition run, no GPU retry.
+  66 verified model links 11.071s; ComfyUI startup 11.017s; Design load
+  45.445s and 2K BF16 generation 43.863s (12 sampling steps around 24s).
+  A real 2048² RGBA PNG was saved and SHA-verified on local readback.
+  Layer load 48.318s, 12-step four-layer sampling completed about 96s.
+- The first combined graph is **not accepted**: the former adapter's
+  equality-to-source-size assumption rejected the Layer output after
+  sampling. The raw four layers were not persisted, so their actual image
+  mode/dimensions and visual quality cannot be claimed from that run.
+  Comfy prompt elapsed 242.02s; GPU function wall 265.419s; sampled peak
+  73,883 MiB VRAM and 23.054 GiB cgroup host RAM.
+- CPU source-level investigation of the exact pinned author
+  `processing_bailingmm2.transform_reference_images` and
+  `modeling_bailingmm2.generate` shows the latter resizes layer results to
+  `process_ratio(..., highres=1024)`'s **resize_size**. Running the exact
+  pinned `process_ratio` and `get_closest_ratio` functions from source on
+  CPU yields 2048² → 1024²; source 2048×1536 → 1152×864; and
+  2560×1440 → 1280×720. The Layer VAE config and decoder use four
+  output channels; real image mode must still pass the runtime gate.
+  This fix now derives expected dimensions from the same author helper
+  and logs raw output sizes/modes before refusing unexpected results.
+- GPU App independently verified stopped with no owned containers;
+  partial output and engine log read back and SHA-verified. The temporary
+  result Volume was removed only after verification. Existing model cache
+  and unrelated workloads are preserved.
+
+No further GPU test has been performed on the corrected dimension gate. The
+next explicitly approved run must verify 1 original + distinct RGBA layers,
+native dimensions, ordering, transparency and reconstruction fidelity before
+claiming complete production acceptance. Compare engines only with identical
+source, native bucket, layer count, steps, precision, GPU and timing boundary.

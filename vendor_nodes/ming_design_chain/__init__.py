@@ -138,13 +138,30 @@ def _layer_prompt(api, specification, count):
     return specification
 
 
+def _native_layer_size(reference_size, process_ratio):
+    """The author's output is aspect-preserving on the 1024 working bucket.
+
+    process_ratio returns (closest_size, resize_size), both in H,W order.
+    The official model applies resize_size to all generated layers; it does
+    not restore the source's absolute pixel dimensions.
+    """
+    width, height = reference_size
+    _, (output_height, output_width) = process_ratio(
+        ori_h=height, ori_w=width, highres=1024,
+    )
+    return int(output_width), int(output_height)
+
 def _ordered_layers(images, count, size):
     """Author output index 0 is reconstructed composite, not layer 1."""
     if not isinstance(images, (list, tuple)) or len(images) != count + 1:
         raise RuntimeError(f"Ming Layer must return composite + exactly {count} layers")
     ordered = images[1:]
     if any(image.mode != "RGBA" or image.size != size for image in ordered):
-        raise RuntimeError("Unexpected layer size/mode; refuse to fabricate alpha or resize output")
+        actual = [(image.mode, image.size) for image in ordered]
+        raise RuntimeError(
+            f"Expected {count} RGBA layers at author-native {size}, got {actual}; "
+            "refuse to fabricate alpha or resize output"
+        )
     return ordered
 
 
@@ -211,7 +228,11 @@ def _run(kind, *, prompt, seed, width=None, height=None, reference=None, layers=
                 num_layers=layers, dtype=torch.bfloat16,
             )
         if kind == LAYER:
-            images = _ordered_layers(images, layers, reference.size)
+            ratio = importlib.import_module("bailingmm_utils").process_ratio
+            native_size = _native_layer_size(reference.size, ratio)
+            print(f"Ming Layer: source={reference.size}, author-native output={native_size}, "
+                  f"raw output modes/sizes={[(im.mode, im.size) for im in images]}", flush=True)
+            images = _ordered_layers(images, layers, native_size)
         elif len(images) != 1 or images[0].size != (width, height) or images[0].mode not in ("RGB", "RGBA"):
             raise RuntimeError("Unexpected Ming Design image count, dimensions or mode")
         print(f"Ming {kind}: generation {time.monotonic()-started:.3f}s; "

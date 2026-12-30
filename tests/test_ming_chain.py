@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 import batch_run
 from vendor_nodes.ming_design_chain import (
-    DESIGN, LAYER, SingleActiveModel, _layer_prompt, _ordered_layers,
+    DESIGN, LAYER, SingleActiveModel, _layer_prompt, _native_layer_size, _ordered_layers,
     _validate_design, NODE_CLASS_MAPPINGS,
 )
 
@@ -146,19 +146,27 @@ class MingAdapterTests(unittest.TestCase):
         self.assertIsNotNone(cache.get(DESIGN))
         self.assertEqual(loader.call_count, 2)
 
+    def test_native_layer_size_uses_author_resize_size_and_hw_order(self):
+        ratio = Mock(return_value=([1024, 1024], (1024, 1024)))
+        self.assertEqual(_native_layer_size((2048, 2048), ratio), (1024, 1024))
+        ratio.assert_called_once_with(ori_h=2048, ori_w=2048, highres=1024)
+        # Use resize_size, not the nearest diffusion canvas. H,W must be swapped.
+        ratio = Mock(return_value=([864, 1152], (864, 1172)))
+        self.assertEqual(_native_layer_size((2048, 1510), ratio), (1172, 864))
+        ratio.assert_called_once_with(ori_h=1510, ori_w=2048, highres=1024)
     def test_layer_output_keeps_all_ordered_rgba_and_not_composite(self):
-        composite = SimpleNamespace(mode="RGBA", size=(2048, 2048))
-        layers = [SimpleNamespace(mode="RGBA", size=(2048, 2048), id=i) for i in range(4)]
-        self.assertEqual(_ordered_layers([composite, *layers], 4, (2048, 2048)), layers)
+        composite = SimpleNamespace(mode="RGBA", size=(1024, 1024))
+        layers = [SimpleNamespace(mode="RGBA", size=(1024, 1024), id=i) for i in range(4)]
+        self.assertEqual(_ordered_layers([composite, *layers], 4, (1024, 1024)), layers)
         with self.assertRaises(RuntimeError):
-            _ordered_layers(layers, 4, (2048, 2048))
+            _ordered_layers(layers, 4, (1024, 1024))
         layers[1].mode = "RGB"
         with self.assertRaises(RuntimeError):
-            _ordered_layers([composite, *layers], 4, (2048, 2048))
+            _ordered_layers([composite, *layers], 4, (1024, 1024))
         layers[1].mode = "RGBA"
-        layers[2].size = (1024, 1024)
+        layers[2].size = (2048, 2048)
         with self.assertRaises(RuntimeError):
-            _ordered_layers([composite, *layers], 4, (2048, 2048))
+            _ordered_layers([composite, *layers], 4, (1024, 1024))
 
     @unittest.skipUnless(importlib.util.find_spec("PIL"), "Pillow optional in local test env")
     def test_native_ordered_rgba_png_roundtrip(self):
