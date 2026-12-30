@@ -195,12 +195,17 @@ def _gpu_check(run_id):
         if torch.cuda.device_count()!=1 or "B200" not in torch.cuda.get_device_name(0) and "B300" not in torch.cuda.get_device_name(0):
             raise RuntimeError("Unexpected GPU allocation")
         report["actual_gpu"]=torch.cuda.get_device_name(0)
+        report["hardware"]=subprocess.check_output(
+            ["nvidia-smi","--query-gpu=name,driver_version,memory.total","--format=csv,noheader"],text=True).strip()
+        print("VIDEO GPU",report["hardware"],flush=True)
         report["torch"]=torch.__version__
         report["cuda"]=torch.version.cuda
         sampler=threading.Thread(target=sample,daemon=True);sampler.start()
         t=time.monotonic();report["cached_files"]=_link_models();report["stages"]["cache_links"]=time.monotonic()-t
+        print("VIDEO cache_links",report["cached_files"],report["stages"]["cache_links"],flush=True)
         with (root/"comfy.log").open("w") as log:
             t=time.monotonic();proc,info=_launch(log,output,False);report["stages"]["startup"]=time.monotonic()-t
+            print("VIDEO startup",report["stages"]["startup"],flush=True)
             graph=json.loads(pathlib.Path(GRAPH).read_text())
             report["schema"]=_schema(graph,info,True)
             graph["final"]["inputs"]["filename_prefix"]="video/accept-natural-stream"
@@ -223,6 +228,8 @@ def _gpu_check(run_id):
                                     if e.get("type") in ("executing","execution_start","execution_error","execution_success","execution_cached"):
                                         timeline.append({"t":time.monotonic()-t,"event":e["type"],"data":e.get("data")})
                                         report["timeline"]=timeline
+                                        print("VIDEO event",e["type"],e.get("data",{}).get("node"),
+                                              round(time.monotonic()-t,3),flush=True)
                                         if e["type"]=="execution_error":
                                             raise RuntimeError("Comfy execution_error: "+str(e.get("data")))
                                         if e["type"]=="execution_success":
@@ -284,6 +291,18 @@ def main():
     args=parser.parse_args()
     record=Path(args.record).resolve()
     record.mkdir(parents=True,exist_ok=True)
+    commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
+    files=[ROOT/"workflows"/WORKFLOW/"models.json",
+           ROOT/"workflows"/WORKFLOW/"video_pika_relay_foley_api.json",
+           Path(__file__).resolve()]
+    (record/"intent.json").write_text(json.dumps({
+        "run_id":args.run_id,"stage":args.stage,"source_commit":commit,
+        "files":{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
+        "sdk":modal.__version__,"python":sys.version,
+        "gpu":"B200+" if args.stage=="gpu" else None,
+        "timeout":1200 if args.stage=="gpu" else 300,"retries":0,
+        "volume":"comfy-video-accept-1230-01" if args.stage=="gpu" else None,
+    },indent=2),encoding="utf8")
     os.environ.update(WORKFLOW=WORKFLOW,COMFYUI_DELIVERY_MODE="cpu",COMFYUI_RUNTIME_PROFILE="batch",
                       COMFYUI_SNAPSHOT_MODE="off",COMFYUI_WARMUP_MODE="off")
     from comfyui import image
