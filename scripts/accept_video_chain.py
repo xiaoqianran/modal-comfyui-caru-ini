@@ -18,6 +18,11 @@ WORKFLOW = "custom-pika-relay-foley"
 GRAPH = "/root/comfy/ComfyUI/user/default/workflows/custom-pika-relay-foley/video_pika_relay_foley_api.json"
 
 
+def _wire_result(report):
+    """Serialize before remote RPC so clients need no Torch classes."""
+    return json.dumps(report,ensure_ascii=False)
+
+
 def _http(path, data=None, timeout=10):
     payload = json.dumps(data).encode() if data is not None else None
     request = urllib.request.Request("http://127.0.0.1:8188"+path, data=payload,
@@ -281,7 +286,7 @@ def _gpu_check(run_id):
         result_volume.commit()
     # Modal RPC must return plain JSON: TorchVersion is a str subclass that
     # requires torch when unpickled on a CPU-only client.
-    return json.dumps(report,ensure_ascii=False)
+    return _wire_result(report)
 
 
 def main():

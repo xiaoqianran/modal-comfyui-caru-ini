@@ -20,6 +20,19 @@ class VideoChainTests(unittest.TestCase):
     def graphs(self):
         return [json.loads(p.read_text(encoding="utf8")) for p in FLOW.glob("*api.json")]
 
+    def test_json_rpc_receipt_without_torch(self):
+        from scripts.accept_video_chain import _wire_result
+
+        class TorchVersionLike(str):
+            pass
+
+        wire = _wire_result({"torch": TorchVersionLike("2.15.0+cu134"),
+                             "ok": True, "title": "拟音"})
+        self.assertIs(type(wire), str)
+        result = json.loads(wire)
+        self.assertIs(type(result["torch"]), str)
+        self.assertEqual(result, {"torch": "2.15.0+cu134", "ok": True, "title": "拟音"})
+
     def test_graph_links_and_quality(self):
         self.assertEqual(len(self.graphs()),3)
         for graph in self.graphs():
