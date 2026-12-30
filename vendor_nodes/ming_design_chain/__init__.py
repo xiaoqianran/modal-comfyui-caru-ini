@@ -286,7 +286,24 @@ class Ming02DesignLayerBF16:
         return (_run(LAYER, prompt=specification, seed=seed, reference=reference, layers=num_layers),)
 
 
+class Ming02DesignPairReady:
+    """Dependency barrier only. No stack, clone, resample, or GPU allocation."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"first": ("IMAGE",), "second": ("IMAGE",)}}
+
+    RETURN_TYPES = ("IMAGE", "IMAGE")
+    RETURN_NAMES = ("first", "second")
+    FUNCTION = "ready"
+    CATEGORY = "Ming / Design 0.2"
+
+    def ready(self, first, second):
+        return first, second
+
+
 NODE_CLASS_MAPPINGS = {
+    "Ming02DesignPairReady": Ming02DesignPairReady,
     "Ming02DesignBF16": Ming02DesignBF16,
     "Ming02DesignLayerBF16": Ming02DesignLayerBF16,
 }

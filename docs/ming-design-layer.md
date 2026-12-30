@@ -130,6 +130,37 @@ RGBA/author-native-size gates. They are not neural inference tests.
   result Volume was removed only after verification. Existing model cache
   and unrelated workloads are preserved.
 
+## Opt-in two-design, one-container batch (not GPU-accepted yet)
+
+Use `tasks/026-003-20261230-ming-grouped-pair.json` with the same runner
+instead of submitting the single-item task twice. The default remains unchanged.
+One graph runs both 2K Designs before either four-layer decomposition. The
+two-input barrier returns the two original image references: no tensor stack,
+copy, serialization, or extra GPU allocation in this node. Per-item seeds and
+file prefixes are independent. A pair trades first-item latency for batch
+throughput and retains both CPU image tensors until Layer consumes them (a
+2048² four-channel float32 tensor is 64 MiB). Use the single task for an
+interactive result or when the second design is not ready.
+
+With a new worker, no prompt cache hits and no evictions between nodes, the
+model loader runs Design + Layer once rather than once per item. The historical
+45.445 + 48.318 = 93.763 s/pair is a *cold-load reference*, not a measured
+speed-up. It does not reduce sampling time; repeated loads may be faster with
+a warm filesystem cache. Verify by running sequential vs grouped with both
+originals and all eight ordered RGBA layers, equal per-item seeds, true native
+1024 output bucket, same 12 steps, precision, GPU and image; record load counts,
+ten file-level checks plus visual/alpha checks, first result and total time.
+
+HF LFS metadata on the two exact revisions linked above identifies identical
+bytes for all seven MLLM shards (34,004,226,864 bytes) and the VAE
+weight, but not the connectors or projection MLP. The MLLM and VAE configs
+also match. Do not alias whole loaded models: the official
+[loader](https://github.com/inclusionAI/Ming-Image/blob/041945f5c36d20cbf0fc6debc0a810a747e19644/modeling_bailingmm2.py#L323-L511)
+attaches stage-specific adapters, inference profile and diffusion generator
+to the model constructed with the chosen device map. Cross-stage MLLM reuse
+has not been validated for module state, placement, dispatch hooks or outputs.
+Original BF16, eager attention and single-active-model eviction are unchanged.
+
 No further GPU test has been performed on the corrected dimension gate. The
 next explicitly approved run must verify 1 original + distinct RGBA layers,
 native dimensions, ordering, transparency and reconstruction fidelity before
