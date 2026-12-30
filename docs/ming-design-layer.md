@@ -210,3 +210,51 @@ artifact upload.
 
 Compare engines only with identical source, native bucket, layer count,
 steps, precision, GPU and timing boundary.
+
+### Matched B200+ hardware comparison (2026-12-30)
+
+The separately authorized one-card B200+ test allocated NVIDIA B200
+(SM100, 191,512,838,144 visible bytes), not B300. Same exact graph SHA-256
+`b15e910383fc241521002c20b8200ed1b819e7f92e5ced0e99af15a84e5f3e10`,
+same prompts/seeds/checkpoints/12 steps/BF16/native resolution, one active
+model. Ming code and workflow SHA were unchanged at commit `bc65fad`.
+CPU preflight linked 66/66 assets, four real node schemas passed; same
+Torch 2.14.1+cu130, driver 620.70.10, ComfyUI 0.50.0.
+
+| Stage | PRO6000 seconds | B200 seconds |
+| --- | ---: | ---: |
+| Design model load | 48.871 | 63.676 |
+| First Design inference | 45.192 | 28.954 |
+| Second Design inference | 26.173 | 7.247 |
+| Layer model load | 45.993 | 72.469 |
+| First Layer inference | 103.478 | 28.543 |
+| Second Layer inference | 103.278 | 27.754 |
+| Both model loads | 94.864 | 136.145 |
+| Four generation stages | 278.121 | 92.498 |
+| Comfy prompt execution | 376.44 | 231.75 |
+| GPU function wall | 393.300 | 254.637 |
+
+The B200 took 38.44% less prompt time (1.62× throughput) and 35.26% less
+GPU wall time. Generation only was 3.01× faster, but cold model loading
+was 41.281 s slower in this observed run (checkpoint loading also depends
+on host/storage conditions). B200 cache link and server startup took
+7.446 s and 13.020 s. Peak sampled VRAM 67,122 MiB (65.55 GiB), peak cgroup
+RAM 21.37 GiB. Approximately 112.81 GiB of visible VRAM remained at
+measured peak; this run did not test dual model residency. No repeated-run
+distribution or cost-normalized comparison.
+
+Both 2K RGBA originals and all eight ordered native 1024² RGBA layers
+passed functional gates and local decoding; 11/11 committed payloads
+including log SHA/size verified (17,857,468 bytes). All 10 PNGs differ
+in SHA across GPU types despite identical graph; the two original RGB
+pixel MAE values are 21.10/255 and 15.64/255 respectively. Scene themes
+and horizontal storyboard-strip issue remain visually similar, but layer
+partitioning differs. This does not prove visual equivalence or improved
+reconstruction. Neither run changed quality settings. No extra GPU runs.
+
+App `ap-ryxxbiRFyrc5R1Ij24PLeN` was independently verified stopped,
+owned/account-wide containers empty, result Volume removed only after
+manifest readback. PC2 evidence includes artifacts, two intent records
+(selector correction before GPU call), contact sheet, cross-GPU comparison
+and release receipt. Shared weight cache preserved. No public upload.
+The default pipeline and GPU selection remain unchanged.
