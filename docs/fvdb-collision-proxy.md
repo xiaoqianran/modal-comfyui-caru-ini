@@ -38,3 +38,9 @@
 整轮 worker 29.45秒，主要成本并非QEM，而是原始网格拓扑核查10.009秒、建立BVH 8.202秒；两次候选D2H与编码写出合计约0.168秒。源读取0.335秒、H2D 0.028秒。单卡nvidia-smi时间采样峰5370MiB（28次，非绝对峰值），Torch 两路 QEM peak allocated 0.566GiB（不代表C++原生设备分配）。
 
 实际产物三个文件全部按报告SHA256验证，专属测试应用缩容至0，临时Volume已删除。实测 receipt 保存在本地，不提交源模型/输入/生成资产。未追加GPU。
+### AgentScape Rapier 独立实测
+用实际 AgentScape 仓库现有 GLB loader、trimesh collider 和 RapierPhysicsSystem，读取上述 500 面、262 顶点米制测试 GLB。真实胶囊行走检查：0.9m门从 z=-1.5 移动到 0.70447，通过；实墙停在 -0.40010；0.5m窄门从 0.75 停在 1.21715，低于按半径0.32m及门洞角点算出的接触阈值。三次地板落稳约 y=0.02m。复现：
+
+`node tests/verify-fvdb-rapier-fixture.mjs <AgentScape项目目录> <fixture.glb>`
+
+独立验证脚本不改 AgentScape 项目，不表示 Building 已通过真实物理测试。
