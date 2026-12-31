@@ -31,3 +31,9 @@ modal run -m fvdb_mesh.native_probe --mode accept
 不部署公网端点，不常开卡，无自动付费重试。Volume 中每轮单独的 results/<run-id>/{vggt,da3-giant}/mesh.glb 是三角面网格；mesh.ply 是原始彩色网格，scene.npz 可追溯预测。权重和产物不入 Git。CPU 单测不代表真实模型跑通；以包含两份 report.json 和相同输入 SHA 的运行回执为准。
 
 如已有 H3 视频，从中提取同一组帧放在一个目录（不重复生成视频）。在已准备好的独立单卡环境，`python -m fvdb_mesh.native_baselines vggt <已校验的VGGT目录> <PNG目录> <新输出目录>`，对另一模型改为 `da3-giant`；没有真值时不传 `--truth`。
+
+## 2026-12-31 已核实的验收状态
+
+- PC2：6 项 NumPy 合约测试通过；关心的是相机取逆、真实像素栅格、天空/置信掩码和坏输入拒绝，不代表网络推理成功。
+- 私有工作区 CPU：两份固定权重逐字节 SHA-256 对照通过，合计 10,449,181,868 B；容器已退出。两份文件只在私有 V2 缓存，不随源码发布。
+- 云端 CPU：两套作者 API、CUDA 13.0 的 torch 2.14.1 / torchvision 0.29.1、fVDB 和 SM120 构建能力均通过导入。官方 DA3 会提示没有可选 gsplat；走多视图预测深度直融 fVDB 不调用该渲染器。此项是导入验收，不是 GPU/模型质量证明。
