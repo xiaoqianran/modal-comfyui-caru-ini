@@ -291,3 +291,7 @@ uv run python batch_run.py --task tasks/005_last_train.json --endpoints endpoint
 ### Python 版本独立
 
 本地 CLI 支持 Python 3.11 及以上（实际可用版本仍取决于 Modal SDK 和依赖）；.python-version 仅为默认开发环境。ComfyUI GPU 与独立 CPU 缓存维护镜像固定 Python 3.11，HF 下载由 modal-benchmark 的固定 Python 3.15 Worker 执行。远程类/函数在模块顶层声明，显式 serialized=False，通过源码和普通数据参数执行。不要通过匹配本地 Python 版本解决远程序列化问题。工作流、Volume 名称与 GPU/区域覆盖通过镜像环境传入远端，确保源码重新导入时得到相同运行配置。
+
+## 离线场景重建
+
+[WorldMirror 深度 / 3DGS → fVDB 三角网格](docs/fvdb-worldmirror-mesh.md)：独立 CPU 预检及单卡 PRO 6000 后处理，不启动 ComfyUI。
