@@ -295,3 +295,5 @@ uv run python batch_run.py --task tasks/005_last_train.json --endpoints endpoint
 ## 离线场景重建
 
 [WorldMirror 深度 / 3DGS → fVDB 三角网格](docs/fvdb-worldmirror-mesh.md)：独立 CPU 预检及单卡 PRO 6000 后处理，不启动 ComfyUI。
+
+[GPU 网格简化和碰撞代理门禁](docs/fvdb-collision-proxy.md)：保留源网格、分离视觉与物理候选，不将未知场景直接注册为碰撞体。
