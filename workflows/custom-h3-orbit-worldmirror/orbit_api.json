@@ -1,0 +1,150 @@
+{
+  "source": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "reference.png"
+    }
+  },
+  "base": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "clip": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "type": "minimax",
+      "device": "default"
+    }
+  },
+  "vae": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_video_vae_int8_convrot.safetensors"
+    }
+  },
+  "orbit": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": [
+        "base",
+        0
+      ],
+      "lora_name": "minimax_h3_flf2v_lora_v1.safetensors",
+      "strength_model": 1
+    }
+  },
+  "condition": {
+    "class_type": "MiniMaxH3ImageToVideo",
+    "inputs": {
+      "clip": [
+        "clip",
+        0
+      ],
+      "vae": [
+        "vae",
+        0
+      ],
+      "first_frame": [
+        "source",
+        0
+      ],
+      "last_frame": [
+        "source",
+        0
+      ],
+      "prompt": "One frozen instant. Only the camera moves. In a continuous 360 orbit. Keep scene geometry, pose, lighting, and texture unchanged. Parallax only; no cuts, zoom, new objects, or motion within the scene.",
+      "width": 768,
+      "height": 768,
+      "length": 73
+    }
+  },
+  "guide": {
+    "class_type": "BasicGuider",
+    "inputs": {
+      "model": [
+        "orbit",
+        0
+      ],
+      "conditioning": [
+        "condition",
+        0
+      ]
+    }
+  },
+  "noise": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 1231
+    }
+  },
+  "sampler": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "res_multistep"
+    }
+  },
+  "schedule": {
+    "class_type": "BasicScheduler",
+    "inputs": {
+      "model": [
+        "orbit",
+        0
+      ],
+      "scheduler": "simple",
+      "steps": 28,
+      "denoise": 1
+    }
+  },
+  "sample": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": [
+        "noise",
+        0
+      ],
+      "guider": [
+        "guide",
+        0
+      ],
+      "sampler": [
+        "sampler",
+        0
+      ],
+      "sigmas": [
+        "schedule",
+        0
+      ],
+      "latent_image": [
+        "condition",
+        1
+      ]
+    }
+  },
+  "decode": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "vae": [
+        "vae",
+        0
+      ],
+      "samples": [
+        "sample",
+        0
+      ]
+    }
+  },
+  "frames": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "decode",
+        0
+      ],
+      "filename_prefix": "h3_orbit/frames"
+    }
+  }
+}
