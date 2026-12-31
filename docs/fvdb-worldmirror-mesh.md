@@ -30,3 +30,17 @@
 A 在四个输入视角的投影覆盖 87.35%–100%，各视角相对深度误差中位值 0.19%–0.45%。金色屋顶、层叠屋檐可辨；远景有空白、轮廓边缘有噪点。该结果只用于视觉预览，不证明水密、物理接触或可导航。
 
 **B 的透明度兼容性：** 历史 WorldMirror 导出器在 `opacity` 写入线性概率（实物全范围 0.000816–1，中位数 0.40625），标准 fVDB PLY 却把这一列解释成 logit。上面实测的 B 是直接读取，结果**不能作正确透明度或材质保真的验收**。使用 `--opacity standard-logit` 可重放这一路径。针对本适配器生成的 WorldMirror 输入，新默认值 `worldmirror-linear` 会显式把概率转换为 logit，再传给 fVDB；标准 3DGS 文件必须明确选择 standard-logit，不能靠概率取值范围猜测。该修正已通过 7 项本地 CPU 测试和独立云端 Torch CPU 断言，没有追加 GPU 重跑。A 不读高斯透明度，不受影响。
+## 2026-12-31：Orbit/Camera Motion 接入（CPU接口已验证）
+
+保留同一份 prepare、direct_tsdf 及 Marching Cubes 实现；不安装另一个桥接模型，不需要先训练 Gaussian。新目录输入支持16–32个按字典序严格对应的视角和16–32张深度；可使用 Orbit 的 SHA-256 receipt 显式确认选取帧、顺序和像素内容。不允许按 min(n) 静默丢帧。官方 WM2 resize 为最长边不超过 target、14 像素 patch 向下取整、短边按比例取整和必要的中心裁切。同一视图组必须同分辨率；保留模型输出的 processed-grid K，不再次缩放。512²→504²；768²→518²。若保留 sky mask，官方 PNG 的白色为天空、黑色为保留区，由代码与二值门禁确认；背景不等于自由空间。
+
+在已授权地域、完成实际视频质量验收及完整 WM2 输出之后，使用：
+
+```sh
+python -m fvdb_mesh.prepare --result-root WM_OUTPUT --images-root ORBIT_OUTPUT/views --image-receipt ORBIT_OUTPUT/receipt.json --manifest WM_OUTPUT/manifest.json --output NEW_ALIGNED --direct-only --use-sky-mask
+python -m fvdb_mesh.direct NEW_ALIGNED/scene.npz NEW_MESH.ply
+```
+
+该新镜头流程当前只有源代码与 CPU 接口测试、历史模型输出的结构验收；不宣称 GPU 视频/新场景融合已成功。合成矩形16帧测试涵盖 768×512→518×350、RGB/Z对齐、K不变、sky mask 极性、SHA错误和错序拒绝。使用 H3 时须遵守其额外地区限制，**不能执行前面历史 US Volume 测试方式**。参考新 workflow SOURCE.md 的 JP-only Sandbox。
+
+下一轮几何验收应在同一可复现房间、同一批经过固定相机采样的图上对比：真值深度→fVDB（融合器隔离测试）、预测深度→同fVDB，以及训练后Gaussian→同一提面策略（可选）。利用独立已知门宽或实际标定点仅做一个统一全局尺度，不为每个视角任意调比例。保留至少一个输入以外的验证视角，比较实际网格渲染Z、覆盖、表面距离、门/墙与胶囊扫掠。原生3DGS trainer可优化照片一致性，但不是碰撞正确性的先决条件或保证；从生成视频估出的场景不能自动标为米制。

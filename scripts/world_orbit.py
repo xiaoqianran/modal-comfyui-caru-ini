@@ -175,8 +175,16 @@ def mirror(src, weights, frames, output):
     subprocess.run([sys.executable, "-m", module, "--input_path", str(frames),
                     "--strict_output_path", str(output), "--pretrained_model_name_or_path",
                     str(weights), "--enable_bf16", "--target_size", "518",
-                    "--sky_mask_source", "model"], cwd=src, env=env, check=True)
-    return inspect_outputs(output, 16, require_baseline=True)
+                    "--sky_mask_source", "model", "--save_sky_mask"], cwd=src, env=env, check=True)
+    result = inspect_outputs(output, 16, require_baseline=True)
+    files = {}
+    for p in sorted(output.rglob("*")):
+        if p.is_file():
+            with p.open("rb") as f:
+                files[p.relative_to(output).as_posix()] = [
+                    p.stat().st_size, hashlib.file_digest(f,"sha256").hexdigest()]
+    (output/"manifest.json").write_text(json.dumps(files,indent=2),encoding="utf8")
+    return result
 
 
 def main():
