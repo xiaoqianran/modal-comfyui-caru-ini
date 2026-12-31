@@ -34,4 +34,3 @@ if __name__ == "__main__":
     p.add_argument("output", type=Path)
     a = p.parse_args()
     print(fuse(a.scene, a.output))
-

@@ -91,4 +91,3 @@ if __name__ == "__main__":
     parser.add_argument("--min-conf", type=float)
     parser.add_argument("--masks", type=Path)
     print(json.dumps(convert(**vars(parser.parse_args())), indent=2))
-

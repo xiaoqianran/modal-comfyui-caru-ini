@@ -79,4 +79,3 @@ def test_rejects_invalid_export_atomically(tmp_path, wrong):
     with pytest.raises((ValueError, FileNotFoundError)):
         convert(src, dst, **opts)
     assert not dst.exists()
-
