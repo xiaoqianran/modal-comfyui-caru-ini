@@ -44,3 +44,15 @@ python -m fvdb_mesh.direct NEW_ALIGNED/scene.npz NEW_MESH.ply
 该新镜头流程当前只有源代码与 CPU 接口测试、历史模型输出的结构验收；不宣称 GPU 视频/新场景融合已成功。合成矩形16帧测试涵盖 768×512→518×350、RGB/Z对齐、K不变、sky mask 极性、SHA错误和错序拒绝。使用 H3 时须遵守其额外地区限制，**不能执行前面历史 US Volume 测试方式**。参考新 workflow SOURCE.md 的 JP-only Sandbox。
 
 下一轮几何验收应在同一可复现房间、同一批经过固定相机采样的图上对比：真值深度→fVDB（融合器隔离测试）、预测深度→同fVDB，以及训练后Gaussian→同一提面策略（可选）。利用独立已知门宽或实际标定点仅做一个统一全局尺度，不为每个视角任意调比例。保留至少一个输入以外的验证视角，比较实际网格渲染Z、覆盖、表面距离、门/墙与胶囊扫掠。原生3DGS trainer可优化照片一致性，但不是碰撞正确性的先决条件或保证；从生成视频估出的场景不能自动标为米制。
+
+### JP-only WM2/Fusion Scratch runner
+
+`python -m fvdb_mesh.worldmirror2_sandbox preflight` starts only a CPU Sandbox, clones pinned official WM2 source without checkpoints and imports WM2 Pipeline and the existing fVDB 0.7 prebuilt CUDA interface. CPU import was verified on 2026-12-31 with Torch2.14.1+cu130 SM120 wheel, the upstream SDPA replacement previously exercised in the WM2/B200 experiment, no weight download, no GPU allocation. The missing requests import was resolved using a 4.25s incrementally built dependency layer; existing Torch/fVDB wheel layers reused. Sandbox terminated after each gate.
+
+For explicitly authorized private JP inference and physically China local storage:
+
+```sh
+python -m fvdb_mesh.worldmirror2_sandbox accept --inputs ORBIT_OUTPUT --output NEW_WORLD_OUTPUT --confirm-licensed-jp-and-china-local
+```
+
+The controller checks 16 selected PNG SHA receipts, actual strict jp placement, one SM120 PRO6000, exact WM2 model SHA-256 + pinned config git-blob hash before load, no camera prior, predicted-camera nondegeneracy, and aligned source sky masks. The worker releases inference weights before existing fVDB direct mesh extraction. This produces predicted points, initial Gaussian splats and a vertex-colored mesh, not a trained Gaussian model, validated collision proxy or metric scene. All result files are independently hash checked on the authorized local recipient; no weights, outputs, snapshots or user media are committed to an ordinary Modal Volume. Maximum Sandbox lifetime 600s; roughly $0.99 GPU-only plus CPU/RAM (~$1.12 indicative compute ceiling at 1.75× narrow-region price), transfer/build separate. No retry or B200 fallback. This wait-for-H3 route has passed CPU import and local tests; new GPU inference remains unverified.
