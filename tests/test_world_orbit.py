@@ -62,3 +62,43 @@ class OrbitTests(unittest.TestCase):
             tiny.write_bytes(b"ply\nelement vertex 1\nend_header\n")
             with self.assertRaises(ValueError):
                 w.ply_vertices(tiny)
+
+    def test_baseline_not_axis_std_or_absolute_offset(self):
+        import numpy as np
+        cams = np.repeat(np.eye(4)[None], 16, axis=0)
+        cams[:, :3, 3] = [3, -7, 1]
+        self.assertFalse(w.camera_baseline(cams, 5)["nondegenerate_translation_candidate"])
+        cams[-1, 0, 3] += 0.5
+        first = w.camera_baseline(cams, 5)
+        self.assertTrue(first["nondegenerate_translation_candidate"])
+        self.assertAlmostEqual(first["baseline_depth_ratio"], 0.1)
+        cams[:, :3, 3] *= 20
+        self.assertAlmostEqual(w.camera_baseline(cams, 100)["baseline_depth_ratio"], 0.1)
+        cams[0, 0, 0] = -1
+        with self.assertRaisesRegex(ValueError, "rigid"):
+            w.camera_baseline(cams, 100)
+
+    def test_open_trajectory_samples_endpoint(self):
+        ids = w.indices(closed=False)
+        self.assertEqual((ids[0], ids[-1], len(set(ids))), (0, 72, 16))
+
+    def test_camera_motion_uses_only_one_adapter_and_no_closed_endpoint(self):
+        orbit, baseline = w.profile_files()
+        moving, profile = w.profile_files("camera-motion")
+        self.assertIn("last_frame", orbit["condition"]["inputs"])
+        self.assertNotIn("last_frame", moving["condition"]["inputs"])
+        self.assertEqual(baseline["models"][:-1], profile["models"][:-1])
+        self.assertTrue(moving["condition"]["inputs"]["prompt"].startswith("camera motion"))
+        self.assertEqual(len(profile["models"]), 4)
+        self.assertEqual(profile["models"][-1]["filename"], moving["orbit"]["inputs"]["lora_name"])
+
+    def test_node_schema_contract(self):
+        from scripts.world_orbit_sandbox_worker import verify_schema
+        graph = {"source":{"class_type":"LoadImage","inputs":{"image":"ref.png"}}}
+        schema = {"LoadImage":{"input":{"required":{"image":[]}}}}
+        verify_schema(graph, schema)
+        with self.assertRaisesRegex(ValueError, "missing native"):
+            verify_schema(graph, {})
+        graph["source"]["inputs"]["unknown"] = 1
+        with self.assertRaisesRegex(ValueError, "schema mismatch"):
+            verify_schema(graph, schema)

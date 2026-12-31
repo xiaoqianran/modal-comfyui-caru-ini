@@ -1,0 +1,8 @@
+{
+  "repo_id": "Jojocodex/minimax-h3-Camera-Motion-lora",
+  "revision": "fac88d6196ca84f3cee014ec79c71dc73572ab0a",
+  "filename": "camera_motion_h3_lora_v1_3000_pruned.safetensors",
+  "model_dir": "loras",
+  "size": 155109680,
+  "sha256": "9d7d98d7377f56efed3aa7d507f767936112d208906f49908ec9a8ae912be88b"
+}

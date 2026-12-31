@@ -13,14 +13,32 @@ GRAPH_DIR = Path(__file__).resolve().parents[1] / "workflows/custom-h3-orbit-wor
 WM_REV = "df9988efb87bfc0f4947eb3889411cf957478b06"
 
 
-def indices(total=73, count=16):
+def profile_files(profile="orbit"):
+    graph = json.loads((GRAPH_DIR/"orbit_api.json").read_text(encoding="utf8"))
+    models = json.loads((GRAPH_DIR/"models.json").read_text(encoding="utf8"))
+    if profile == "camera-motion":
+        adapter = json.loads((GRAPH_DIR/"camera-motion.json").read_text(encoding="utf8"))
+        models["models"][-1] = adapter
+        graph["orbit"]["inputs"].update(lora_name=adapter["filename"], strength_model=0.9)
+        cond = graph["condition"]["inputs"]
+        cond.pop("last_frame")
+        cond["prompt"] = ("camera motion, a fixed arrangement of geometric objects in a quiet room, "
+                          "slow sideways dolly and gentle push-in past the doorway, visible parallax "
+                          "between nearby objects and the far wall, constant environment and illumination, "
+                          "no cuts, no changes to the positions or shapes of objects")
+    elif profile != "orbit":
+        raise ValueError("unknown tested-candidate camera profile")
+    return graph, models
+
+
+def indices(total=73, count=16, closed=True):
     """Uniform phase sampling on a closed loop: the duplicate closure is never sampled."""
     if not 2 <= count < total:
         raise ValueError("not enough distinct orbit phases")
-    return [i * (total - 1) // count for i in range(count)]
+    return [i * (total - 1) // (count if closed else count - 1) for i in range(count)]
 
 
-def select_views(source, target):
+def select_views(source, target, *, closed=True):
     from PIL import Image
 
     source, target = Path(source), Path(target)
@@ -38,7 +56,7 @@ def select_views(source, target):
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         build = Path(tmp) / "views"
         build.mkdir()
-        for i in indices():
+        for i in indices(closed=closed):
             p = ordered[i][1]
             with Image.open(p) as im:
                 if im.format != "PNG" or im.size != (768, 768):
@@ -54,7 +72,7 @@ def select_views(source, target):
                          "sha256": hashlib.sha256(dest.read_bytes()).hexdigest()})
         build.rename(target)
     return {"frames": rows, "trajectory": "estimated; no camera prior", "input_frames": 73,
-            "nominal_fps": 24, "selected": len(rows)}
+            "nominal_fps": 24, "selected": len(rows), "closed_loop": closed}
 
 
 def ply_vertices(path):
@@ -73,7 +91,30 @@ def ply_vertices(path):
     raise ValueError(f"empty or malformed PLY: {path}")
 
 
-def inspect_outputs(folder, count):
+def camera_baseline(c2w, median_depth, min_ratio=0.01):
+    """Scale-invariant translation diameter, not a proof of camera calibration."""
+    import numpy as np
+
+    c2w = np.asarray(c2w, dtype=float)
+    if c2w.ndim != 3 or c2w.shape[1:] != (4, 4) or len(c2w) < 2 or not np.isfinite(c2w).all():
+        raise ValueError("invalid cameras")
+    rotations = c2w[:, :3, :3]
+    if (not np.allclose(c2w[:, 3], [0, 0, 0, 1], atol=1e-5)
+            or not np.allclose(rotations @ rotations.transpose(0, 2, 1), np.eye(3), atol=1e-3)
+            or (np.linalg.det(rotations) <= 0).any()):
+        raise ValueError("invalid camera-to-world rigid transforms")
+    if not np.isfinite(median_depth) or median_depth <= 0 or not 0 < min_ratio < 1:
+        raise ValueError("invalid depth or baseline threshold")
+    centers = c2w[:, :3, 3]
+    diameter = float(np.linalg.norm(centers[:, None] - centers[None, :], axis=-1).max())
+    ratio = float(diameter / median_depth)
+    return {"translation_diameter": diameter, "median_scene_depth": float(median_depth),
+            "baseline_depth_ratio": ratio, "min_baseline_depth_ratio": min_ratio,
+            "nondegenerate_translation_candidate": ratio >= min_ratio,
+            "metric_scale_verified": False, "camera_pose_accuracy_verified": False}
+
+
+def inspect_outputs(folder, count, *, require_baseline=False):
     import numpy as np
     from PIL import Image
 
@@ -91,7 +132,7 @@ def inspect_outputs(folder, count):
                 raise ValueError(f"bad {kind} matrix")
             if size == 3 and min(matrix[0, 0], matrix[1, 1]) <= 0:
                 raise ValueError("invalid focal length")
-    positive = []
+    positive, medians = [], []
     for i in range(count):
         depth = np.load(root / "depth" / f"depth_{i:04}.npy", allow_pickle=False)
         if depth.ndim != 2 or not depth.size:
@@ -104,7 +145,11 @@ def inspect_outputs(folder, count):
                 raise ValueError(f"depth/normal size mismatch at {i}")
             normal.verify()
         positive.append(ratio)
-    return {"cameras": count, "point_vertices": ply_vertices(root / "points.ply"),
+        medians.append(float(np.median(depth[np.isfinite(depth) & (depth > 0)])))
+    baseline = camera_baseline([x["matrix"] for x in cams["extrinsics"]], np.median(medians))
+    if require_baseline and not baseline["nondegenerate_translation_candidate"]:
+        raise ValueError("predicted cameras lack translation relative to scene depth; reject 3DGS/mesh")
+    return {"cameras": count, "camera_baseline": baseline, "point_vertices": ply_vertices(root / "points.ply"),
             "gaussians": ply_vertices(root / "gaussians.ply"),
             "min_positive_finite_depth_fraction": min(positive),
             "quality_gate": "structural only; inspect novel views before using as scene",
@@ -131,7 +176,7 @@ def mirror(src, weights, frames, output):
                     "--strict_output_path", str(output), "--pretrained_model_name_or_path",
                     str(weights), "--enable_bf16", "--target_size", "518",
                     "--sky_mask_source", "model"], cwd=src, env=env, check=True)
-    return inspect_outputs(output, 16)
+    return inspect_outputs(output, 16, require_baseline=True)
 
 
 def main():
@@ -140,19 +185,21 @@ def main():
     s = cmds.add_parser("select")
     s.add_argument("source")
     s.add_argument("target")
+    s.add_argument("--open-trajectory", action="store_true")
     a = cmds.add_parser("inspect")
     a.add_argument("output")
     a.add_argument("--count", type=int, default=16)
+    a.add_argument("--require-baseline", action="store_true")
     m = cmds.add_parser("mirror")
     for key in ("src", "weights", "frames", "output"):
         m.add_argument(key)
     args = parser.parse_args()
     if args.action == "select":
-        receipt = select_views(args.source, args.target)
+        receipt = select_views(args.source, args.target, closed=not args.open_trajectory)
     elif args.action == "mirror":
         receipt = mirror(args.src, args.weights, args.frames, args.output)
     else:
-        receipt = inspect_outputs(args.output, args.count)
+        receipt = inspect_outputs(args.output, args.count, require_baseline=args.require_baseline)
     print(json.dumps(receipt, indent=2))
 
 
