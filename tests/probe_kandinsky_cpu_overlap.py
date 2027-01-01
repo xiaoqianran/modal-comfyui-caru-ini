@@ -112,9 +112,15 @@ def run(args):
                                   .1+.7*np.clip(pos[...,1]+.5,0,1)),axis=-1)
                     color=np.clip(pos+.5,0,1)*.8+.01*i
                     views.append(np.concatenate((color,mat),axis=-1).astype(np.float32))
+                if args.capture:
+                    from kandinsky3d_lane.def_replay import capture_inputs,capture_outputs,capture_stage_artifacts
+                    capture_inputs(args.capture,projection,candidate,views,a[0],args.uv_resolution,
+                                   view_weights=[1.]*6,kind="synthetic_fixture",source_device="cpu")
+                    capture_stage_artifacts(args.capture,stage.directory)
                 t=perf_counter()
                 expected_img,expected_obs,_=projection.run_def(candidate,views,a[0],args.uv_resolution,torch.device("cpu"),[1.]*6)
                 report["baseline_def_s"]=perf_counter()-t
+                if args.capture: capture_outputs(args.capture,expected_img,expected_obs)
                 t=perf_counter()
                 with stage.bind_projection(projection):
                     actual_img,actual_obs,_=projection.run_def(candidate,views,b[0],args.uv_resolution,torch.device("cpu"),[1.]*6)
@@ -136,8 +142,10 @@ def main():
     p.add_argument("--uv-resolution",type=int,default=128)
     p.add_argument("--render-resolution",type=int,default=128)
     p.add_argument("--prepare-only",action="store_true")
+    p.add_argument("--capture",type=Path,help="optional exact private synthetic DEF capture")
     p.add_argument("--out",type=Path,required=True)
     a=p.parse_args()
+    if a.capture and a.prepare_only:p.error("capture requires full synthetic DEF fixture")
     if not a.prepare_only and not a.blender:p.error("--blender required for PBR A/B")
     report=run(a)
     a.out.write_text(json.dumps(report,indent=2),encoding="utf-8")
