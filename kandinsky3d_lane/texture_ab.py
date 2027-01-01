@@ -203,35 +203,55 @@ def raw_views(pipe, result):
     return [np.concatenate((x,y[...,1:2],y[...,:1]),-1) for x,y in zip(a,m)]
 
 
-def replay_guidance_pair(pipe, module, trace):
-    """Exactly two opt-in DiT calls, on one already loaded pipeline/device.
-
-    Baseline and candidate share captured posteriors, masks, positions, normals,
-    noise, schedule and precision. Only albedo CFG changes to 4.0; material CFG
-    stays 1.5, but the coupled model can still alter material predictions.
-    No GPU provisioning/deployment, download, retries or bake in this function.
-    """
+def replay_guidance_variant(pipe,module,trace,scale):
+    """One approved, explicit variant. No allocation or downloads here."""
     import torch
     import numpy as np
     from PIL import Image
+    _require(scale in (BASE_CFG,CANDIDATE_CFG),"unsupported CFG")
     verify_trace(trace)
     validate_model(pipe)
     device = pipe._execution_device
     image = Image.fromarray(trace.rgba.numpy(), mode="RGBA")
-    result = {}
-    for scale in (BASE_CFG,CANDIDATE_CFG):
-        generator = torch.Generator(device=device).manual_seed(SEED)
-        with replay_inputs(pipe,module,trace):
-            out=pipe.generate_texture_maps(image,position_maps=trace.positions,normal_maps=trace.normals,
-                          generator=generator,num_inference_steps=20,guidance_scale=scale,
-                          material_guidance_scale=1.5,output_type="pt",return_dict=True)
-        views=raw_views(pipe,out)
-        _require(len(views)==6 and all(x.shape==(512,512,5) and np.isfinite(x).all() and
-                                      0<=x.min()<=x.max()<=1 for x in views),"invalid replay output")
-        _require(not out.latents.is_floating_point() or bool(torch.isfinite(out.latents).all()),"nonfinite final latent")
-        result[scale]={"views":views,"latents":out.latents.detach().cpu().clone()}
-        del out
-    return result
+    generator = torch.Generator(device=device).manual_seed(SEED)
+    with replay_inputs(pipe,module,trace):
+        out=pipe.generate_texture_maps(image,position_maps=trace.positions,normal_maps=trace.normals,
+                      generator=generator,num_inference_steps=20,guidance_scale=scale,
+                      material_guidance_scale=1.5,output_type="pt",return_dict=True)
+    views=raw_views(pipe,out)
+    _require(len(views)==6 and all(x.shape==(512,512,5) and np.isfinite(x).all() and
+                                  0<=x.min()<=x.max()<=1 for x in views),"invalid replay output")
+    _require(not out.latents.is_floating_point() or bool(torch.isfinite(out.latents).all()),"nonfinite final latent")
+    return {"views":views,"latents":out.latents.detach().cpu().clone()}
+
+
+def replay_guidance_pair(pipe, module, trace):
+    """Two opt-in DiT calls; standalone helper used by CPU fixtures.
+
+    The bounded cloud worker gates the second call using baseline_parity and
+    writes the baseline checkpoint before proceeding.
+    """
+    return {scale:replay_guidance_variant(pipe,module,trace,scale) for scale in (BASE_CFG,CANDIDATE_CFG)}
+
+
+def baseline_parity(trace, result):
+    """Same-L40S capture parity, fail closed on foreground channel drift."""
+    import numpy as np
+    records=[]
+    for i,(old,new,r) in enumerate(zip(trace.views,result["views"],trace.rendered)):
+        mask=r["depth"]>0
+        _require(mask.any() and old.shape==new.shape,"baseline parity shape/visibility drift")
+        delta=np.abs(new-old)
+        visible=delta[mask]
+        mae=visible.mean(0);p99=np.quantile(visible,.99,axis=0)
+        records.append({"view":i,"visible":int(mask.sum()),"different_values":int(np.count_nonzero(delta)),
+                        "raw_max_abs_by_channel":delta.max((0,1)).tolist(),
+                        "visible_mae_by_channel":mae.tolist(),"visible_p99_by_channel":p99.tolist(),
+                        "pass":bool(np.all(mae<=.01) and np.all(p99<=.05))})
+    _require(len(records)==6,"baseline parity requires six views")
+    return {"thresholds":{"visible_mae_each_channel_max":.01,"visible_p99_each_channel_max":.05},
+            "views":records,"bitwise_equal":all(x["different_values"]==0 for x in records),
+            "pass":all(x["pass"] for x in records)}
 
 
 def guidance_metrics(trace, runs):

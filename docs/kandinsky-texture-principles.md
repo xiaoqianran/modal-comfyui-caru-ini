@@ -72,8 +72,8 @@ capture locally. CLI only validates CPU data:
 python -m kandinsky3d_lane.texture_ab <capture> --input-sha256 <input.npz SHA> --trace-sha256 <diffusion.safetensors SHA>
 ```
 
-The helper `replay_guidance_pair(pipe, module, trace)` is opt-in, not wired to
-normal worker or a deploy action. Once a separately approved worker has loaded
+The helper `replay_guidance_pair(pipe, module, trace)` is opt-in, separate from
+normal worker or persistent deployment. A bounded one-shot CLI below wraps it. Once a separately approved worker has loaded
 the already pinned BF16 pipeline, it performs exactly two DiT calls, sharing
 actual VAE posteriors, initial noise, source/position/normal tensors and schedule;
 one CFG=2.5 baseline, one CFG=4.0 (candidate), material CFG held at 1.5. Hook
@@ -92,8 +92,20 @@ Historical diffusion time was 37.28s including six VAE calls, loading 14.86s;
 two DiT-only calls should fit but are unmeasured. GPU-only ceiling estimate
 390s×$0.000553/s=$0.216, plus CPU/RAM, build/transfer/storage as applicable.
 Stop exact App on any failure; no retries. Verify stopped and container list.
-This helper does not provision cloud; separately implement reviewed one-shot
-wrapper with bounded artifact retrieval and release gate if approved.
+The dedicated wrapper uses the existing verified V2 capture+weights, source-only
+overlay of the exact verified base image, and rejects old capture/source or active
+container mismatch. Baseline is checkpointed first; candidate is blocked if
+any visible view/channel MAE exceeds .01 or P99 exceeds .05. Both raw views
+and final latents are privately persisted; release and independent App/container
+inspection precede streaming readback. Exactly one L40S job, no separate cloud
+CPU application. The CLI requires explicit approval and an immutable one-shot
+lock adjacent to the approved capture. No retry or new weights.
+
+```
+python -m kandinsky3d_lane.texture_ab_cli plan
+python -m kandinsky3d_lane.texture_ab_cli run --profile yuqueaaa --env main --capture <approved capture directory> --approve-once
+```
+
 
 Alternative encoding test would need a different normal VAE posterior with
 the same underlying epsilon, currently not captured. Deterministic posterior

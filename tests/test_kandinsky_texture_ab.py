@@ -141,3 +141,28 @@ def test_top_level_pair_only_changes_cfg():
     assert metrics["baseline"]["front_reference_rgb_mae"]==.375
     assert metrics["candidate"]["front_reference_rgb_mae"]==0
     assert metrics["candidate_baseline_raw_mae_by_channel"]==[.375,.375,.375,0.,0.]
+
+
+def test_baseline_parity_blocks_before_candidate():
+    raw=[np.zeros((512,512,5),np.float32) for _ in range(6)]
+    trace=SimpleNamespace(views=raw,rendered=[{"depth":np.ones((512,512),np.float32)} for _ in range(6)])
+    result={"views":[x.copy() for x in raw]}
+    p=ab.baseline_parity(trace,result)
+    assert p["pass"] and p["bitwise_equal"]
+    # Large systematic drift on one view and one PBR channel must fail.
+    result["views"][4][...,3]=.02
+    p=ab.baseline_parity(trace,result)
+    assert not p["pass"] and not p["bitwise_equal"] and not p["views"][4]["pass"]
+
+
+def test_cli_plan_and_exact_approval_without_modal(capsys,monkeypatch):
+    import sys,json
+    from kandinsky3d_lane import texture_ab_cli as cli
+    monkeypatch.setitem(sys.modules,"modal",None)
+    assert cli.main(["plan"])==0
+    p=json.loads(capsys.readouterr().out)
+    assert p["timeout_s"]==240 and p["startup_timeout_s"]==150 and p["gpu_count"]==1
+    assert p["diffusion_calls_max"]==2 and p["geometry_calls"]==0 and p["bake_calls"]==0
+    assert p["retries"]==0 and p["memory_mib"]==[16384,65536]
+    with pytest.raises(SystemExit):cli.main(["run"])
+    with pytest.raises(SystemExit):cli.main(["run","--approve-once","--profile","wrong"])
