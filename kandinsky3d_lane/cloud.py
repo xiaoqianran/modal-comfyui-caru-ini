@@ -1,0 +1,68 @@
+"""Unhydrated Modal definitions. Importing these does not create an App."""
+import os
+from pathlib import Path
+import modal
+from .contracts import GPU_TIMEOUT
+from .stage import STORE
+
+HERE=Path(__file__).resolve().parent
+pkg=lambda image: image.add_local_dir(HERE,"/root/kandinsky3d_lane",copy=True)
+# Preparation and GPU are separate Apps: checking DINO permission never builds the CUDA image.
+prep=modal.App("kandi-weights")
+public=modal.App("kandi-public-texture-weights")
+abi=modal.App("kandi-wheel-probe")
+gpu=modal.App("kandi-sm120")
+vol=modal.Volume.from_name(STORE,create_if_missing=True,version=2)
+cheap=pkg(modal.Image.debian_slim(python_version="3.12").uv_pip_install("huggingface-hub==0.35.3","hf-xet>=1.1,<2"))
+shared=dict(min_containers=0,max_containers=1,buffer_containers=0,retries=0,scaledown_window=2,single_use_containers=True)
+source=modal.Image.from_registry("nvidia/cuda:12.8.1-devel-ubuntu22.04",add_python="3.12").entrypoint([])
+native=(source.apt_install("git","curl","xz-utils","build-essential","libgl1","libglib2.0-0","libxrender1",
+                          "libxi6","libxkbcommon0","libxxf86vm1","libsm6","libxfixes3","libgomp1","libegl1")
+        .add_local_file(HERE/"build.sh","/opt/kandi-build.sh",copy=True)
+        .run_commands("timeout 180 bash /opt/kandi-build.sh sources")
+        .add_local_file(HERE/"requirements-linux-py312.lock","/opt/kandi-linux.lock",copy=True)
+        .run_commands("timeout 2700 bash /opt/kandi-build.sh native")
+        .run_commands("timeout 300 bash /opt/kandi-build.sh blender"))
+engine=pkg(native.env({"HF_HUB_OFFLINE":"1","TRANSFORMERS_OFFLINE":"1","PYTORCH_CUDA_ALLOC_CONF":"expandable_segments:True",
+                       "BLENDER_PATH":"/opt/blender-4.1.1-linux-x64/blender","OMP_NUM_THREADS":"4",
+                       "TRITON_CACHE_DIR":"/data/kandinsky3d/triton/py312-cu128-t271-sm120-9e93523"}))
+
+
+@prep.function(image=cheap,cpu=2,memory=(2048,8192),timeout=1800,startup_timeout=120,volumes={"/data":vol},
+               secrets=[modal.Secret.from_name("huggingface-secret")],**shared)
+def weights(mode):
+    from .stage import prepare
+    from .contracts import plan
+    prepare(mode,vol.commit)
+    return plan(mode)
+
+
+@public.function(image=cheap,cpu=2,memory=(2048,8192),timeout=1800,startup_timeout=120,volumes={"/data":vol},**shared)
+def public_tex():
+    from .stage import prepare
+    from .contracts import plan
+    prepare("tex",vol.commit)
+    return plan("tex")
+
+
+@abi.function(image=engine,cpu=2,memory=(4096,8192),timeout=120,startup_timeout=150,volumes={"/data":vol},**shared)
+def ready(mode):
+    from importlib import metadata
+    import subprocess
+    import torch
+    from .stage import require_ready
+    require_ready(mode)
+    wheelvers=metadata.version("kandinsky3d-ops")
+    expected=f"0.1.5+torch271.cu128.abi{int(torch._C._GLIBCXX_USE_CXX11_ABI)}.sm120"
+    if wheelvers!=expected: raise RuntimeError(f"wheel ABI {wheelvers} != {expected}")
+    subprocess.run(["sha256sum","-c","SHA256SUMS"],cwd="/opt/kandi-wheels",check=True)
+    return {"ops":wheelvers,"torch":str(torch.__version__),"sdk":modal.__version__}
+
+
+@gpu.function(image=engine,cpu=4,memory=(16384,65536),timeout=GPU_TIMEOUT,startup_timeout=150,
+              gpu="RTX-PRO-6000",volumes={"/data":vol},**shared)
+def infer(mode,image,mesh,run_id,seed):
+    import re
+    from .worker import run
+    if not re.fullmatch("[a-f0-9]{32}",run_id): raise ValueError("invalid run ID")
+    return run(mode,image,mesh,run_id,seed,vol.commit)

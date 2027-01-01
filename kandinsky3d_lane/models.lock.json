@@ -1,0 +1,145 @@
+{
+  "geo": {
+    "id": "ai-forever/Kandinsky3D-geo",
+    "revision": "a01e741b3367179a23bef6a338518fc059aca212",
+    "files": [
+      {
+        "path": "coarse_scheduler/scheduler_config.json",
+        "size": 482,
+        "digest": "1876155ecfc2ff4f1d03d9d51136dae67e294904"
+      },
+      {
+        "path": "coarse_transformer/config.json",
+        "size": 791,
+        "digest": "f35bee2bc000a967613e7df80e800eb949463073"
+      },
+      {
+        "path": "coarse_transformer/diffusion_pytorch_model.safetensors",
+        "size": 3979798144,
+        "digest": "ef97198bea4fe8c4ffd0b57470310c88a29c569ebdc348d9006e83b52119005c"
+      },
+      {
+        "path": "coarse_vae/config.json",
+        "size": 945,
+        "digest": "839fa38cd8978cd56674b6258f50c2572804352f"
+      },
+      {
+        "path": "coarse_vae/diffusion_pytorch_model.safetensors",
+        "size": 989432514,
+        "digest": "b0f8506bccade72fafd9e7ac67f54a42f7d66b72ef25e227c4248303f93636a9"
+      },
+      {
+        "path": "image_processor/preprocessor_config.json",
+        "size": 147,
+        "digest": "bfeb64705a30196bf3df83172bdcd9cd213c54c2"
+      },
+      {
+        "path": "model_index.json",
+        "size": 826,
+        "digest": "dff16c09bb8d39ac01dd522ef0b0320a6bab27fa"
+      },
+      {
+        "path": "postprocessing_config.json",
+        "size": 217,
+        "digest": "339b32ded33d8486e2176eff245552e7b645d243"
+      },
+      {
+        "path": "scheduler/scheduler_config.json",
+        "size": 482,
+        "digest": "1876155ecfc2ff4f1d03d9d51136dae67e294904"
+      },
+      {
+        "path": "transformer/config.json",
+        "size": 798,
+        "digest": "44b612bd24c2a537b99b4e2b0728138505092285"
+      },
+      {
+        "path": "transformer/diffusion_pytorch_model.safetensors",
+        "size": 8709468776,
+        "digest": "7c47a90c1ed626ce979557eb56c55c2ea0dd83a671c24cc49a70a8c34e71d183"
+      },
+      {
+        "path": "vae/config.json",
+        "size": 910,
+        "digest": "5e084cdbf9a82cb1b498c9a0deac4d70e79d3bfc"
+      },
+      {
+        "path": "vae/diffusion_pytorch_model.safetensors",
+        "size": 989653706,
+        "digest": "32bc8fa1e87131d7fb3f941714ff7850f03b31cbdd34adb6ab512f67522d13a4"
+      }
+    ]
+  },
+  "dino": {
+    "id": "facebook/dinov3-vith16plus-pretrain-lvd1689m",
+    "revision": "c807c9eeea853df70aec4069e6f56b28ddc82acc",
+    "files": [
+      {
+        "path": "config.json",
+        "size": 744,
+        "digest": "136174e19cf92f5af441d1b42b4534a81e831b97"
+      },
+      {
+        "path": "model.safetensors",
+        "size": 3362432800,
+        "digest": "3e1d4d18b9bfa9f28fad8e9de6a783f1313532d3460efa4cd0b12521d81d1a4d"
+      },
+      {
+        "path": "preprocessor_config.json",
+        "size": 585,
+        "digest": "0126173c1ab7b75bbd9102e37de8a56ffe0a012b"
+      }
+    ]
+  },
+  "tex": {
+    "id": "ai-forever/Kandinsky3D-tex",
+    "revision": "2dfe28d9346aa33184d0e73b3971548b7834427e",
+    "files": [
+      {
+        "path": "model_index.json",
+        "size": 548,
+        "digest": "4d8400d63008b459ffa7b4c14a777837a537220b"
+      },
+      {
+        "path": "scheduler/scheduler_config.json",
+        "size": 477,
+        "digest": "c9ea0fa6b6161668973f6954718079118a8ab6c1"
+      },
+      {
+        "path": "transformer/config.json",
+        "size": 396,
+        "digest": "78dbd69944c66b3a938833e501a1b4f151cad089"
+      },
+      {
+        "path": "transformer/diffusion_pytorch_model-00001-of-00003.safetensors",
+        "size": 9785993464,
+        "digest": "48eda91ab6a04494cb026ac2118dc8bd489613682f5af556fc8571349c5d5aeb"
+      },
+      {
+        "path": "transformer/diffusion_pytorch_model-00002-of-00003.safetensors",
+        "size": 9969468688,
+        "digest": "6816f438b81ff5fcf3f23d9128c3007dd7a4be90922392bfcf23f0566697b761"
+      },
+      {
+        "path": "transformer/diffusion_pytorch_model-00003-of-00003.safetensors",
+        "size": 5725252072,
+        "digest": "47ea103b7110e02e9cc746d5eb5abfd03b32f62b5240e7c5d2737460522cc257"
+      },
+      {
+        "path": "transformer/diffusion_pytorch_model.safetensors.index.json",
+        "size": 41116,
+        "digest": "220d437498085764ea1534c6fd9a1978b71e2454"
+      },
+      {
+        "path": "vae/config.json",
+        "size": 825,
+        "digest": "bdd18de82fe1142fea43d1fe9a0abbf336de76f2"
+      },
+      {
+        "path": "vae/diffusion_pytorch_model.safetensors",
+        "size": 1624435492,
+        "digest": "6bde7758874040dfde6813bbb354c58a24dd5549491b179a968d3afd93610ad2"
+      }
+    ]
+  }
+}
