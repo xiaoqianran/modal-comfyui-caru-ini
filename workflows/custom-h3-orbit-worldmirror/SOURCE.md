@@ -34,5 +34,5 @@ The second candidate uses --profile camera-motion, independently approved. Local
 
 - Offline graph check: `python -m scripts.image_to_world plan`.
 - Remote CPU checks (billable): `python -m scripts.image_to_world preflight`.
-- After authorization, two sequential paid JP sandboxes (1500s then 600s maximum GPU runtime respectively): `python -m scripts.image_to_world accept --reference OWNED_768.png --output NEW_RUN --confirm-licensed-jp-and-china-local`. Optional alternative: `--profile camera-motion`.
+- After authorization, one paid JP RTX PRO 6000 sandbox (2100s total limit). H3 exits before WM2 starts. Both share the CPU-tested image and GPU. Run: `python -m scripts.image_to_world accept --reference OWNED_768.png --output NEW_RUN --confirm-licensed-jp-and-china-local`. Optional alternative: `--profile camera-motion`.
 - Inspect NEW_RUN/h3/orbit.mp4 and NEW_RUN/world/mesh.ply plus report.json. For manual visual review before reconstruction use the separate H3 command above. Retry reconstruction alone with `python -m fvdb_mesh.worldmirror2_sandbox accept --inputs NEW_RUN/h3 --output NEW_RUN/retry --confirm-licensed-jp-and-china-local`. Keep output outside Git.

@@ -36,7 +36,7 @@ def image():
         .uv_pip_install("requests",uv_version="0.14.0"))
 
 
-def run(mode, inputs=None, output=None, confirmed=False):
+def run(mode, inputs=None, output=None, confirmed=False, *, sandbox=None):
     import modal
     gpu=mode=="accept"
     if gpu:
@@ -52,12 +52,14 @@ def run(mode, inputs=None, output=None, confirmed=False):
         for row in receipt["frames"]:
             if digest(inputs/"views"/row["file"])!=row["sha256"]:
                 raise ValueError("input image SHA mismatch")
-    app=modal.App.lookup("worldmirror-fvdb-jp-scratch-1231",create_if_missing=True)
     limit=600 if gpu else 220
-    with modal.enable_output():
-        sb=modal.Sandbox.create("sleep",str(limit),app=app,image=image(),region="jp",
-             gpu="RTX-PRO-6000" if gpu else None, cpu=4 if gpu else 2,
-             memory=(8192,32768) if gpu else 4096,timeout=limit)
+    sb = sandbox
+    if sb is None:
+        app=modal.App.lookup("worldmirror-fvdb-jp-scratch-1231",create_if_missing=True)
+        with modal.enable_output():
+            sb=modal.Sandbox.create("sleep",str(limit),app=app,image=image(),region="jp",
+                 gpu="RTX-PRO-6000" if gpu else None, cpu=4 if gpu else 2,
+                 memory=(8192,32768) if gpu else 4096,timeout=limit)
     try:
         process=sb.exec("printenv","MODAL_REGION")
         region=process.stdout.read().strip()
@@ -76,8 +78,7 @@ def run(mode, inputs=None, output=None, confirmed=False):
         process=sb.exec("python",REMOTE+"/worker.py","run" if gpu else "preflight",timeout=limit-20)
         for line in process.stdout: print(line,end="",flush=True)
         if process.wait():
-            if not gpu:
-                print(process.stderr.read(),flush=True)
+            print(process.stderr.read()[-1800:],flush=True)
             raise RuntimeError("WM2 scratch worker did not succeed")
         if gpu:
             report=json.loads(sb.filesystem.read_text(REMOTE+"/report.json"))
@@ -93,8 +94,9 @@ def run(mode, inputs=None, output=None, confirmed=False):
                     raise ValueError("output SHA mismatch")
             (output/"report.json").write_text(json.dumps(report,indent=2))
     finally:
-        sb.terminate()
-        print("SANDBOX_TERMINATED",flush=True)
+        if sandbox is None:
+            sb.terminate()
+            print("SANDBOX_TERMINATED",flush=True)
 
 
 def main():

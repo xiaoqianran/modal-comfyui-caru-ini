@@ -21,12 +21,14 @@ SCRIPTS = Path(__file__).resolve().parent
 REMOTE = "/tmp/world-orbit"
 
 
-def image():
+def image(base=None):
     import modal
     # Only code and ordinary prebuilt dependency wheels live in the Image.
-    return (modal.Image.debian_slim(python_version="3.11")
+    base = base if base is not None else (modal.Image.debian_slim(python_version="3.11")
             .apt_install("git", "ffmpeg", "libgomp1", "libgl1", "libglib2.0-0")
             .uv_pip_install(TORCH, VISION, "uv==0.14.0", uv_version="0.14.0")
+            )
+    return (base.uv_pip_install("uv==0.14.0", uv_version="0.14.0")
             .run_commands("git clone --depth 1 --branch v0.50.0 https://github.com/Comfy-Org/ComfyUI.git /opt/ComfyUI",
                           f"test $(git -C /opt/ComfyUI rev-parse HEAD) = {COMFY_REV}",
                           "uv pip install --system --only-binary :all: -r /opt/ComfyUI/requirements.txt",
@@ -34,7 +36,7 @@ def image():
                           "python -c 'import torch; assert torch.__version__ == \"2.14.1+cu130\"'"))
 
 
-def run(mode, output=None, reference=None, confirmed=False, profile="orbit"):
+def run(mode, output=None, reference=None, confirmed=False, profile="orbit", *, sandbox=None):
     import modal
     gpu = mode == "accept"
     if gpu and (not confirmed or not output or not reference):
@@ -47,12 +49,14 @@ def run(mode, output=None, reference=None, confirmed=False, profile="orbit"):
         with Image.open(reference) as im:
             if im.format != "PNG" or im.size != (768,768):
                 raise ValueError("owned reference must be a 768 x 768 PNG")
-    app = modal.App.lookup(APP, create_if_missing=True)
     timeout = 1500 if gpu else 220
-    with modal.enable_output():
-        sb = modal.Sandbox.create("sleep",str(timeout),app=app, region="jp", image=image(),
-                               cpu=4 if gpu else 2, memory=(16384,65536) if gpu else 8192,
-                               gpu="RTX-PRO-6000" if gpu else None, timeout=timeout)
+    sb = sandbox
+    if sb is None:
+        app = modal.App.lookup(APP, create_if_missing=True)
+        with modal.enable_output():
+            sb = modal.Sandbox.create("sleep",str(timeout),app=app, region="jp", image=image(),
+                                   cpu=4 if gpu else 2, memory=(16384,65536) if gpu else 8192,
+                                   gpu="RTX-PRO-6000" if gpu else None, timeout=timeout)
     try:
         process = sb.exec("printenv","MODAL_REGION")
         region = process.stdout.read().strip()
@@ -72,7 +76,7 @@ def run(mode, output=None, reference=None, confirmed=False, profile="orbit"):
         p=sb.exec("python",REMOTE+"/worker.py","generate" if gpu else "preflight",
                   timeout=timeout-20)
         for line in p.stdout: print(line,end="",flush=True)
-        if p.wait(): raise RuntimeError("scratch native worker failed")
+        if p.wait(): raise RuntimeError("scratch native worker failed: " + p.stderr.read()[-1800:])
         if gpu:
             receipt = json.loads(sb.filesystem.read_text(REMOTE+"/receipt.json"))
             output.mkdir(parents=True,exist_ok=False)
@@ -88,8 +92,9 @@ def run(mode, output=None, reference=None, confirmed=False, profile="orbit"):
                         raise ValueError("artifact integrity mismatch")
             (output/"receipt.json").write_text(json.dumps(receipt,indent=2))
     finally:
-        sb.terminate()
-        print("SANDBOX_TERMINATED",flush=True)
+        if sandbox is None:
+            sb.terminate()
+            print("SANDBOX_TERMINATED",flush=True)
 
 
 def main():
