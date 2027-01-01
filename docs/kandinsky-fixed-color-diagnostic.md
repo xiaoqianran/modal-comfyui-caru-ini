@@ -48,3 +48,71 @@ Local fixed-geometry preparation also used the actual old 150k-face PRO GLB: 94.
 The first CPU attempt (App `ap-72hI76RRcte3PwAe6zhXa4`, 21:54:53–21:56:07 China time) entered an unplanned FlexGEMM rebuild before the preparation function was invoked. It was stopped; the exact owned builder container was stopped and a separate CLI check returned no containers. No GPU was allocated. The Git blob for `arch_adapter.py` was unchanged, but a Windows checkout converted LF to CRLF: old validated worktree SHA256 `c65f167a34dafe3bf2b927be14a1472aa385892455f3b8cdcca1ba8b39decf71`, new CRLF SHA256 `fa0ea3d6658b23087155b53fa9501161ca8aabe3b00ac33aa0826951d4ba5dd9`. Thus the copied build input changed and invalidated its dependent native layer. Git attributes now force LF for the lane.
 
 The diagnostic is explicitly bound to the already verified yuqueaaa/main SM89 image `im-6vVSZirFiPKa2VBTn8bOAq`. The installed Modal 1.7.1 SDK supports `Image.from_id(...).add_local_dir(..., copy=True)`; a read-only lookup returned that exact base ID. Only a source overlay is constructed, excluding local bytecode. There is no native build fallback and no weight re-download. CPU and GPU must hydrate the same child image; additionally the actual package source SHA256 map must match the clean local commit at both gates. A renewed CPU attempt requires renewed approval; do not resume the failed preparation.
+
+## 2027-01-01 real fixed-input acceptance (China time)
+
+All measurements use the exact tested commit `e71b84003a380fa994dd3eaf0574d4cad3156463`, one fixed input image and one fixed pre-existing 150,000-triangle geometry GLB, not a new geometry generation. After the cancelled first attempt, repaired CPU App `ap-0EDyfzxbzNoOf9A83NfjFI` (call `fc-01MB8S1Q05KE0WKNVDY8NRT2N7`, prep `01ffd0f48fcd487e82b3aa55755b53b3`) built only `FROM base` and source `COPY`: **3.47 s**. The actual child image was `im-ds8nah5AwX3nrxK8UoXoSL`, later exactly matched on GPU. No recompilation or model download.
+
+The CPU passed four compiled-extension imports, five SM89 ELF checks, all four existing wheel hashes, six actual Blender AOV views and a separate native/saved CPU DEF equivalence fixture (all five channel differences zero, 1,944 observations, Dijkstra reuse twice). CPU fixed mesh preparation took **94.51541 s**, including native xatlas 51.63388 s, raster 12.97687 s and F2 context 21.97655 s. The 150k mesh triangle geometry and surface area were exactly preserved (area ratio 1.0). Native xatlas validated its UV, with 282 degenerate UV faces and 66.30% raster-context coverage; this is not a claim of perfect UV. Both full NPZ hashes matched independent local CPU preparation byte for byte:
+
+- Prepared mesh/UV SHA256 `bd71b71f8d3449165ecfcf4aaece3e8712fcfd81e524b4aaca1bdd734022b6fc`
+- UV NPZ SHA256 `bcd2c2caa73b1eb87f798af4ae2e9fa6d7dfb2b4ae69f38f542958c133e6105e`
+- DEF context NPZ SHA256 `b4f0b7e1345674c2c5dcadca167625cf8d7c321bae6b49c6851a0955d981c7a5`
+- CPU preparation receipt SHA256 `b6a6fe9787d038cc6e0b0b2ae4612ffff315436cce4e49abfd0a71f0f9a2c115`
+
+The CPU runner completed in 184.554 s including orchestration and release verification; App stopped 22:06:43 with zero owned containers. CPU prep is not included in the GPU-stage result.
+
+The one authorized GPU App `ap-UZ2JcTJXIlopLMCnxxxQh9` (call `fc-01MB8S9AMXNP10E0FKBEZ3F4KJ`, run `4e887789ef894f459643696468322817`) received one actual NVIDIA L40S SM89. It executed one material diffusion (BF16, seed 42 and actual VAE posterior/initial latents recorded, 20 steps, original 1536×1024 canvas, six 512×512 views, 2048×2048 atlas). App stopped 22:10:27, independent owned-container list empty, runner exit 0 and all private artifact hashes verified. The capture remains private; no externally published model or texture assets.
+
+| Stage | Seconds |
+|---|---:|
+| Read verified CPU-prepared UV/DEF | 1.81868 |
+| Small CUDA renderer fixture | 1.83360 |
+| Texture model load | 14.86459 |
+| Real six-view conditioning render | 2.24890 |
+| Single actual BF16 material diffusion | 37.27953 |
+| Capture input | 0.19287 |
+| Cached DEF bake | **8.22797** |
+| Capture cached output | 0.07179 |
+| Textured GLB export and PNG verification | 0.53310 |
+| Native upstream DEF on exact same views and atlas | **29.02092** |
+| Capture/deduplicate baseline result | 0.00001 |
+| GPU compute wall including both bakes | **98.03433** |
+
+The cached-bake stage was 3.53× faster (71.65% less wall time) on this one fixed actual buffer, with CPU preprocess already available. This is a controlled same-input bake comparison, **not** an end-to-end 3.53× acceleration claim: it excludes the separate 94.52 s CPU preparation and actual diagnostic includes both bakes, capture and loading. No inference quality setting was reduced. The candidate cannot eliminate native CPU preprocessing for a new mesh; benefits depend on reuse or overlapping/scheduling that work.
+
+Raw final 2048²×5 PBR maps: maximum absolute delta [0,0,0,0,0], zero differing values; 2,424,978 observed texels, zero observed-mask differences. Prefill maps (before F2) and projection rejection/calibration metadata also matched exactly. BaseColor RGB PNG and MR G/B packing equal the raw bake (sRGB baseColor, linear MR, factors 1). Baseline duplicate arrays were deduplicated only after checking exact equality.
+
+- Raw PBR array SHA256 `fdb793bbc029d389d1079df5f45a09d0fb7bec25b0c2bb8baf7ce8ef80745fbd`
+- Prefill PBR array SHA256 `8c0f456d932a3613cc635d5801605623541b365001893e3ac1f7ada0a5ae122c`
+- Observed mask SHA256 `0757bf8619d17ba51c0ab63974c730a9a4d276ab7d8052a429b183ab572065f9`
+- Actual input capture NPZ SHA256 `caa19eb6087c1f654fd4c60979f5a25a6a998b21555a0088d142dce1af631f1a`
+- Exact diffusion state capture SHA256 `03105171686b731ac158ca3f8af713561696fd74a6fdbfde5001a476c76f8c13`
+- Dual-2K textured GLB, 150,000 triangles, 5,495,452 bytes, SHA256 `e89ed5b58e4d4a23e1b82e5ee4e9ba8e8e4cf80e8735923ddcdd7d70390f7423`
+- Local GPU result JSON SHA256 `65867b78fdb7b10873e9baf00b18b0cb8b52dae624cd07b3ea5ecd419129dc41`
+
+Observed peak NVML 25,433 MiB (500 ms polling, GPU memory—not a hard peak), PyTorch peak allocated 24,583,702,016 B and reserved 26,113,736,704 B. The v1 cgroup's sampled current maximum was 27,136,200,704 B (25.27 GiB), while the main process's kernel HWM was 26,341,695,488 B (24.53 GiB). The cgroup kernel peak was unavailable; do not call the sampled peak or one process's HWM the exact whole-container peak. Requested host RAM 16 GiB, maximum 64 GiB; real use exceeded the request.
+
+Durable checkout guidance: committed Git attributes force LF for the complete textual lane. New checkouts honor this. An existing mixed-EOL checkout may retain unchanged files' old CRLF after a merge; inspect `git ls-files --eol kandinsky3d_lane` and use a fresh clean worktree (or normalize only known-clean tracked lane files) before building. Never blindly normalize a user's dirty workspace. Rebuilds should be keyed by actual copied bytes, not just Git-blob sameness, and installed native artifacts should reuse exact verified image identity where the authorized workspace provides it. The source-only overlay uses an account-scoped tested image, not a portable promise that any account can access that image. No production default or existing normal image recipe was changed.
+
+### Independent diagnosis of the dark material color
+
+Using the actual aligned RGBA conditioning (not an independently chosen image) and the camera corresponding to original glTF +Z, i.e. Blender -Y/front view 3, Terra selected an inner common-foreground mask: 104,559 pixels, 93.94% of reference alpha foreground. No color remapping was applied. The median normalized sRGB luma and linear-light luminance were:
+
+| Reference region | Pixels | sRGB luma, aligned reference → raw prediction | Linear luminance, reference → raw |
+|---|---:|---:|---:|
+| Inner common front foreground | 104,559 | 0.44423 → 0.11968 | 0.17981 → 0.01546 |
+| Gold reference color | 27,431 | 0.71150 → 0.09749 | 0.48219 → 0.01147 |
+| Blue reference color | 73,366 | 0.44423 → 0.13236 | 0.17981 → 0.01893 |
+
+Gold median RGB changed from [0.88627, 0.69020, 0.40784] to [0.00586, 0.11328, 0.20898] **in the model's raw predicted front view, before projection**. This is clear evidence of dark blue color already arising in the texture generation stage for this fixed input.
+
+Independent CPU projection of that exact front view onto the same UV found 602,937 confident observed texels (confidence threshold 0.25). Median sRGB luma was 0.11947 projected raw → 0.11678 after ownership/merge → 0.11678 after F2. The projected-to-merge per-channel mean absolute RGB differences were [0.00359, 0.00319, 0.00301]; median signed luma delta -0.00234. The complete 2,424,978 observed texels were exactly unchanged by F2 (all five channel differences zero). Both GPU baked variants' whole output arrays match, and the decoded GLB texture channels exactly equal the baked raw arrays.
+
+Therefore neither cached-CPU optimization nor its repeated DEF bake, F2 observed-pixel fill, nor GLB encoding explains this case's major darkening: it is already present at raw material prediction. This does **not** establish that L40S is intrinsically inaccurate, that PRO6000 necessarily avoids the problem, or that the VAE/diffusion itself is the precise underlying cause. The historical full PRO/L40S generations differed in mesh, RNG and attention implementation and archived no true prediction buffers; this experiment fixes the mesh and generates one actual prediction, not a cross-device inference A/B. The source is stylized RGBA, not measured material reflectance; source/mesh alignment is approximate, UV samples are not equal surface area, and unobserved regions/other views have no independent reference. A controlled second-architecture diffusion with the same capture buffers and initial latents would require separate authorization. No gamma, brightening or material-factor workaround was introduced.
+
+The private same-camera triangle-z-buffer preview of the fixed mesh/texture was checked against captured Blender depth visibility (mask IoU 0.99997344). It shows aligned input versus raw prediction versus final unlit base-color output, which remains dark blue. Private three-column preview SHA256 `9ce4197b79b671a236336503cd0e892430048af936d251b51bc031df0d281c4c`; six raw-albedo views preview SHA256 `b4d966fd823edc379753076411122965853d596ee7b2ac54397d171046363d31`; metrics JSON SHA256 `2bc7f49c28e27e2b335c8220d72780b5a2bea5dd127ea6f58f2eb2efdff0200d`. These are diagnostic previews, not a reference 3D photometric benchmark. All private capture files, prepared buffers and GLB were streamed back and independently SHA256-checked; GPU runner total including post-release readback was 205.91 s.
+
+### Offline replay of the actual GPU prediction
+
+Terra also reopened the **actual** captured GPU buffers, not synthetic substitutes, and independently replayed both upstream and cached DEF on PC2 WSL CPU. All five surface arrays and all ten normalized context/graph/raster invariants matched exactly. Same-device CPU baseline DEF 36.18927 s versus cached/preloaded DEF 15.51457 s (stage read 1.47995 s, separate preparation excluded). The two CPU bakes had zero differences in all five final channels and the observed mask. Comparing the already-captured GPU result against the independent CPU baseline also found zero differing values and mask differences (2,424,978 observed texels), on this one actual input; this is not a general guarantee of CPU/GPU numerical equivalence. The CPU replay's v2 process cgroup kernel peak was 3,421,847,552 B (3.19 GiB), and process HWM 2,816,765,952 B (2.62 GiB), distinct from the GPU container's memory metrics. No additional cloud call or GPU request was used for that replay.

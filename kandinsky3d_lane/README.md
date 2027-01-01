@@ -474,3 +474,7 @@ remain explicit candidates; retain the validated PRO6000 baseline default,
 and do not automatically start GPU or change the production catalog.
 
 Optional offline follow-up: [exact DEF capture/replay contract](../docs/kandinsky-def-replay.md). Historical real run buffers were not persisted; the utility is not wired into the normal GPU runner. The same-buffer synthetic 2K replay is not a claim of historical real-model quality equivalence.
+
+### Fixed-mesh texture diagnostic (independent candidate)
+
+See [the fixed-color diagnostic and real acceptance](../docs/kandinsky-fixed-color-diagnostic.md) for the opt-in `fixed_color_cli` with one separately approved CPU preparation and one authorized texture-only L40S evaluation. On a fixed mesh, cached DEF and upstream DEF returned identical full PBR and observed arrays (8.23 s vs 29.02 s; the 94.52 s CPU preparation is separate). The dark-color defect was already present in actual raw predicted views. This historical receipt is bound to the exact tested commit/image; no normal inference default or quality setting has changed.
