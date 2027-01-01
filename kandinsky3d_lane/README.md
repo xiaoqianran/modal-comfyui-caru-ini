@@ -121,3 +121,172 @@ PYTHONPATH=. CUDA_VISIBLE_DEVICES="" python tests/probe_kandinsky_blender.py \
   --candidate /path/to/blender-5.3.1-linux-x64/blender \
   --resolution 512 --out compare.json
 ```
+
+## Opt-in L40S and exact CPU overlap (2027-01-01 candidate)
+
+The previously accepted SM120/PRO6000 `baseline` remains the default. The new
+SM89 and `cpu-overlap` paths are **local CPU/static candidates**, not cloud/GPU
+acceptances. No deployment or GPU is started by `plan`.
+
+| Target | CUDA native build | Geometry attention | Blender CUDA cubin |
+|---|---|---|---|
+| RTX PRO 6000 | SM120 (unchanged validated layers) | upstream Kandinsky backend | SM120 |
+| L40S | SM89, separate wheel/image and tuning cache | official FlashAttention2 | SM86 compatible with Ada SM89 |
+
+The SM89 image forks **after** the same pinned source and 101 binary-wheel
+layers. It compiles only the unavoidable FlexGEMM and four Kandinsky custom
+ops for its actual architecture in CPU image layers; the SM120 build script,
+wheel lock, renderer and build sequence remain unchanged. The first SM89
+image needs those separate native/renderer layers; subsequent requests reuse
+them. Both use Torch 2.7.1+cu128, Python 3.12, C++11 ABI1, the same pinned
+45,135,985,945 bytes of model weights, and distinct SM89/SM120 Triton and
+FlexGEMM cache namespaces. No architecture substitution or runtime native
+source compilation. L40S additionally uses the upstream
+[FlashAttention 2.8.3.post1 release](https://github.com/Dao-AILab/flash-attention/releases/expanded_assets/v2.8.3.post1)
+binary `flash_attn-2.8.3.post1+cu12torch2.7cxx11abiTRUE-cp312-cp312-linux_x86_64.whl`
+(SHA-256 `f87164bb919f5597cb94f7485196be6ac7842b71d7bf8e9f8e9133b9045ab5ea`).
+The CPU gate verifies imports, wheel manifest and actual cubins for the
+selected profile; the L40S CUDA gate also runs FP16 and BF16 ragged FA2
+attention against an FP32 reference before checkpoint loading.
+
+Blender 5.3.1's verified release contains SM86 and SM120 cubins, **not SM89**.
+[NVIDIA's Ada compatibility guidance](https://docs.nvidia.com/cuda/ada-compatibility-guide/)
+allows SM86 cubins on SM89. The separate SM89 overlay explicitly selects
+one L40S Cycles device (never CPU fallback); actual CUDA rendering still has
+to pass the six-view GPU gate. A prior PRO6000 peak of 29.76 GiB makes the
+48 GB L40S plausible, not guaranteed: geometry attention kernels and
+workspaces differ. We reject the wrong GPU/name/compute capability or an
+unexpectedly small device.
+
+### Exact CPU→GPU overlap
+
+The measured preceding PRO6000 geometry generation took 143.87 s; UV took
+25.04 s and DEF bake 21.85 s. The six-view CUDA render was already 2.10 s.
+The new implementation targets the CPU stages without reducing denoising
+steps, precision, 150k-face budget, 2K texture resolution, UV checks, or
+material channels:
+
+```text
+GPU: geometry stage → release geo → load BF16 texture ─┐
+CPU:                         xatlas + validated UV ───┘
+GPU:                                      render → texture diffusion → inverse projection
+CPU:                                      exact UV raster + F2 context ───────────┘
+CPU:                                                    original F2 fill / one shared Dijkstra
+                                                                → same GLB export
+```
+
+A private CPU subprocess inside the **same** GPU container starts after the
+geometry checkpoint (or supplied texture-only mesh). This avoids an
+additional GPU startup or Modal Function hop. It publishes the validated UV
+mesh and then the exact upstream raster/graph as atomically written,
+SHA-256-bound NPZ + JSON artifacts. The parent checks source/atlas identity,
+triangle preservation, resolution and exact normalized positions/normals
+before diffusion, and verifies those again when consuming DEF. No pickle,
+cross-request artifact reuse or quality-changing GPU atlas substitute. Files
+live only in a private per-request temporary directory, removed on close;
+the final result contains their hashes, timings, validation, CPU peak RSS,
+and reuse counters. F2 still uses the authors' OpenCV inpaint and weighted
+Dijkstra; only the identical shortest-path result for RGB, roughness and
+metallic is reused. The original inverse projection and ownership calculations
+run unchanged. Two independent graph calls are saved; no seed/tie-breaking
+approximation.
+
+The CPU worker gets an empty CUDA device list, a new process group, bounded
+UV 150 s (the author's xatlas limit remains 120 s) and remaining DEF prep
+180 s. Failure propagates at phase boundaries and during each diffusion step;
+the isolated process group is terminated and the owning App's existing
+cancel/stop + release verification applies. A request still has only one
+GPU, 900 s inference deadline, 150 s startup, retries=0, min/buffer=0,
+max=1, 4 CPU cores, **16 GiB requested system RAM with 64 GiB burst ceiling**.
+No extra CPU App is needed for each mesh; the GPU is nevertheless billed
+while present even if it waits on CPU. This is overlap, not a promise of
+independent CPU-only billing. The new receipt reports per-phase process/child
+RSS, cgroup current/peak memory (when exposed, with scope), 500 ms sampled
+cgroup peak, and the CPU subprocess peak separately, not added to VRAM.
+
+### Local CPU evidence
+
+Using pinned upstream `9e93523d...` and official Blender 5.3.1:
+- On a 1,292-face asymmetric two-piece fixture with 128² UV, independent
+  xatlas results matched; all six views' position/normal/depth/cosine and
+  camera arrays were exactly equal between the PRO6000 and L40S renderer
+  script CPU paths. Actual upstream inverse projection and F2 on five
+  synthetic view channels yielded zero different values across RGB,
+  roughness and metallic, 10,254 directly observed texels, exact raster/graph,
+  and two Dijkstra reuses. Baseline DEF 0.3901 s vs precomputed candidate
+  DEF 0.1347 s, **excluding** earlier CPU work. The tiny fixture's CPU
+  subprocess UV wait was 2.07 s vs 0.254 s direct; this is deliberately not
+  a claim of overall speedup on small meshes.
+- Real previous 150k-face geometry artifact (same GLB SHA recorded above),
+  full 2048² UV: independent xatlas atlases were identical; 75,002 source
+  vertices → 88,283 seam vertices, 150,000 triangles preserved, area
+  ratio 1.0. Upstream direct UV 40.81 s on local PC2 CPU vs candidate
+  45.55 s wait **without concurrent model load**. In the candidate's
+  UV phase, xatlas 42.1803 s, atlas validation 1.0188 s, surface equivalence
+  0.2478 s (43.4725 s total). Direct raster+context 24.0452 s;
+  separately computed raster position/normal/face ID/barycentric/valid arrays
+  and F2 context array fields were exactly equal. This is a CPU preparation
+  measurement, not end-to-end cloud GPU performance or 2K PBR visual quality.
+  Final revised 150k/2K worker repeated successfully: 42.946 s UV
+  (41.761 s xatlas), 0.083 s normalization, 6.5727 s UV raster,
+  13.3930 s F2 context, 0.1077 s graph packing. DEF prepared NPZ
+  210,983,196 bytes; child maxRSS 907.57 MiB including Python/CPU Torch.
+  Exact parent normalization passed, 88,283 graph vertices and 2,781,014
+  covered texels. Local no-overlap UV wait 45.68 s, DEF wait 20.50 s.
+  These are PC2 CPU numbers; the earlier direct array A/B and final
+  bounded-worker checks are separate runs.
+- 31 local Linux tests pass. The actual synthetic CPU gate included in the
+  new Modal image also passed locally (64², 1,944 observed texels, all five
+  channels exact). Actual Modal SM89 compilation, CUDA kernels and complete
+  L40S inference, and end-to-end overlap speed/host-memory remain unverified.
+
+To independently reproduce the small full CPU fixture:
+
+```sh
+PYTHONPATH=. CUDA_VISIBLE_DEVICES="" python tests/probe_kandinsky_cpu_overlap.py \
+  --upstream /path/to/pinned/Kandinsky3D/kandinsky3d \
+  --blender /path/to/blender-5.3.1-linux-x64/blender \
+  --uv-resolution 128 --render-resolution 128 --out cpu-overlap-fixture.json
+```
+
+Use the same command's `--mesh <saved-geometry.glb> --uv-resolution 2048
+--prepare-only` for a large CPU preparation comparison; use the same fixed
+mesh for DEF comparisons so packing variations cannot bias the result.
+
+### Acceptance commands and cost envelope
+
+Only `plan` is free/offline. Confirm the intended active Modal CLI profile
+and separate paid CPU/GPU approval before the subsequent steps; never
+automatically retry failed GPU jobs.
+
+```powershell
+python -m kandinsky3d_lane plan --mode both --gpu L40S --optimization cpu-overlap
+python -m kandinsky3d_lane build-check --mode both --gpu L40S --optimization cpu-overlap --profile yuqueaaa
+python -m kandinsky3d_lane run --candidate --mode both --gpu L40S --optimization cpu-overlap --profile yuqueaaa --image D:\tmp\model3d-acceptance-0101\robot-reference.png --reproducible
+```
+
+`prepare` uses the same private Volume V2 receipts; do not re-download intact
+weights. Smoke test one L40S call first and inspect actual GPU, FA2 errors,
+renderer, outputs, stage timings, RAM/VRAM and exact App release. A fair
+subsequent A/B needs an explicitly approved run for each configuration: same
+`--gpu`, same `--mode tex --mesh <same geometry.glb>`, same RGBA input,
+seed, revision and quality; compare `--optimization baseline` against
+`--optimization cpu-overlap`. `--reproducible` also seeds the global texture
+VAE RNG, which the upstream posterior sampling otherwise uses separately
+from the diffusion generator; default behavior is unchanged. Test PRO6000
+with the same commands using `--gpu RTX-PRO-6000`. Do not interpret
+different GPU/attention backends as a strict numerical A/B. The first
+GPU run for a new architecture includes warmup/JIT; compare separately.
+
+Illustrative list prices from [Modal pricing](https://modal.com/pricing) on
+2027-01-01: L40S $0.000553/s ($1.9908/h) vs PRO6000 $0.000942/s ($3.3912/h).
+GPU-only L40S can be ~1.703× slower and still equal cost; assuming the same
+4 CPU cores and 16 GiB minimum-request memory, that becomes ~1.607×.
+At the previous PRO6000 measured compute wall 269.87 s, break-even GPU-only
+L40S compute is ~459.7 s. At 1,050 s (900 s execution + 150 s startup),
+L40S GPU-only envelope is ~$0.581, vs PRO6000 ~$0.989. Under nominal 4
+cores / 64 GiB entire duration, add ~$0.204 (L40S ~$0.785, PRO6000 ~$1.193).
+These are estimates, not hard spend caps or billing receipts: CPU image
+build/download/storage/transfer, metered actual usage, region premiums and
+startup may differ. The unverified optimized cloud stage total and L40S
+memory use must be measured before changing the default.

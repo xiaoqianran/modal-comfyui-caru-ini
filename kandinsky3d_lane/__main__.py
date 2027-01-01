@@ -8,7 +8,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from .contracts import MODES, GPU_TIMEOUT, MAX_IMAGE, MAX_GLB, FACE_LIMIT, alpha_image, inspect_glb, plan
+from .contracts import MODES, GPU_TIMEOUT, MAX_IMAGE, MAX_GLB, FACE_LIMIT, GPU_PROFILES, OPTIMIZATIONS, alpha_image, inspect_glb, plan
 
 
 def cli(*args,check=True):
@@ -78,16 +78,22 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("action",choices=("plan","prepare","build-check","run"))
     p.add_argument("--mode",choices=MODES,default="both")
+    p.add_argument("--gpu",choices=GPU_PROFILES,default="RTX-PRO-6000")
+    p.add_argument("--optimization",choices=OPTIMIZATIONS,default="baseline")
     p.add_argument("--profile")
     p.add_argument("--env",default="main")
     p.add_argument("--image",type=Path)
-    p.add_argument("--candidate",action="store_true",help="explicitly select unaccepted GPU candidate")
+    p.add_argument("--candidate",action="store_true",help="explicitly select experimental GPU lane")
     p.add_argument("--mesh",type=Path)
     p.add_argument("--seed",type=int,default=42)
+    p.add_argument("--reproducible",action="store_true",help="also seed global texture VAE RNG for controlled A/B")
     p.add_argument("--out",type=Path,default=Path("outputs/kandinsky3d"))
     a=p.parse_args(argv)
+    if a.mode=='geo' and a.optimization!='baseline': p.error('CPU overlap applies to texture-containing modes only')
     if a.action=="plan":
-        print(json.dumps(plan(a.mode),indent=2))
+        p=plan(a.mode,a.gpu,a.optimization)
+        p["global_texture_seed"]=a.seed if a.reproducible else None
+        print(json.dumps(p,indent=2))
         return 0
     if not a.profile: p.error("provide --profile with the intended active Modal profile")
     image=mesh=b""
@@ -102,7 +108,7 @@ def main(argv=None):
             if inspect_glb(mesh)["triangles"]>FACE_LIMIT: p.error("texture input above 150k faces")
         elif a.mesh: p.error("only --mode tex accepts an input mesh")
         if not a.candidate:
-            p.error("Kandinsky GPU acceptance is incomplete; --candidate required after new GPU approval")
+            p.error("Kandinsky remains experimental; --candidate required after new GPU approval")
     if cli("profile","current").stdout.strip()!=a.profile:
         p.error("active Modal profile differs; no App started")
     from . import cloud
@@ -111,12 +117,13 @@ def main(argv=None):
     dest.mkdir(parents=True,exist_ok=False)
     print("receipt directory:",dest,flush=True)
     if a.action=="prepare":
-        fn,args=(cloud.public_tex,()) if a.mode=="tex" else (cloud.weights,(a.mode,))
+        fn,args=(cloud.public_tex,(a.gpu,a.optimization)) if a.mode=="tex" else (cloud.weights,(a.mode,a.gpu,a.optimization))
         r=bounded(cloud.public if a.mode=="tex" else cloud.prep,fn,args,a.env,2000,dest,"prepare")
     else:
-        r=bounded(cloud.abi,cloud.ready,(a.mode,),a.env,300,dest,"preflight")
+        ab,ready,ga,infer=cloud.select_gpu(a.gpu)
+        r=bounded(ab,ready,(a.mode,a.optimization),a.env,300,dest,"preflight")
         if a.action=="run":
-            r=bounded(cloud.gpu,cloud.infer,(a.mode,image,mesh,rid,a.seed),a.env,GPU_TIMEOUT+150,dest,"infer")
+            r=bounded(ga,infer,(a.mode,image,mesh,rid,a.seed,a.optimization,a.reproducible),a.env,GPU_TIMEOUT+150,dest,"infer")
             for name,expected in r["files"].items():
                 import modal
                 from .stage import STORE

@@ -45,7 +45,7 @@ Task Runner 将提交、history 轮询及产物下载分离为有界并行池；
 
 ## 实验性 3D 推理（不自动部署）
 
-[Kandinsky3D Geometry + Texture](kandinsky3d_lane/README.md)：使用作者几何节点实现及原生纹理管线，独立 CPU 权重/预编译门禁，Blender 5.3.1 候选。已在单张 RTX PRO 6000 上通过完整单图几何与纹理冒烟验收：269.87 秒计算墙钟、29.76 GiB 采样峰值显存、15 万三角面和双 2K PBR 贴图；见实测记录。仍为实验候选，不加入默认工作流或部署，新的 GPU 验收必须显式选择候选并获得批准。
+[Kandinsky3D Geometry + Texture](kandinsky3d_lane/README.md)：使用作者几何节点实现及原生纹理管线，独立 CPU 权重/预编译门禁，Blender 5.3.1 候选。已在单张 RTX PRO 6000 上通过完整单图几何与纹理冒烟验收：269.87 秒计算墙钟、29.76 GiB 采样峰值显存、15 万三角面和双 2K PBR 贴图；见实测记录。新增 L40S（SM89）及精确保真的 CPU 并行准备候选，已通过本机 CPU 数组及 PBR 像素回归，未进行云端 GPU 验收。仍为实验候选，不加入默认工作流或部署，新的 GPU 验收必须显式选择候选并获得批准。
 
 ## 命名约定
 

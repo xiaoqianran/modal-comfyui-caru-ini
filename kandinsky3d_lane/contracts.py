@@ -9,15 +9,36 @@ LOCK = json.loads(Path(__file__).with_name("models.lock.json").read_text("utf-8-
 MODES = {"geo": ("dino", "geo"), "tex": ("tex",), "both": ("dino", "geo", "tex")}
 FACE_LIMIT = 150_000
 GPU_TIMEOUT = 900
+GPU_PROFILES = {
+    "RTX-PRO-6000": {"sm": "120", "capability": (12,0), "name": "RTX PRO 6000", "blender_sm": "120", "attention": "kandi"},
+    "L40S": {"sm": "89", "capability": (8,9), "name": "L40S", "blender_sm": "86", "attention": "fa2"},
+}
+OPTIMIZATIONS=("baseline","cpu-overlap")
+
+def gpu_profile(gpu):
+    return GPU_PROFILES[gpu]
+
+def cache_keys(gpu):
+    sm=gpu_profile(gpu)["sm"]
+    return (f"py312-cu128-t271-sm{sm}-9e93523",f"py312-cu128-t271-sm{sm}-b1965ad")
+
+def validate_gpu(gpu, count, name, capability):
+    spec=gpu_profile(gpu)
+    if count!=1 or tuple(capability)!=spec["capability"] or spec["name"] not in name:
+        raise RuntimeError(f"unexpected GPU for {gpu}: {count} x {name} {capability}")
 MAX_IMAGE = 20 << 20
 MAX_GLB = 256 << 20
 
 
-def plan(mode):
+def plan(mode,gpu='RTX-PRO-6000',optimization='baseline'):
+    if optimization not in OPTIMIZATIONS or (mode=='geo' and optimization!='baseline'):
+        raise ValueError('CPU overlap applies to texture-containing modes only')
+    spec=gpu_profile(gpu)
     selected = MODES[mode]
     return {"mode": mode, "weights_bytes": sum(f["size"] for k in selected for f in LOCK[k]["files"]),
             "sources": {k: LOCK[k]["id"] + "@" + LOCK[k]["revision"] for k in selected},
-            "gpu": "RTX-PRO-6000", "gpu_timeout_s": GPU_TIMEOUT, "min": 0, "max": 1,
+            "gpu": gpu, "expected_sm": spec["sm"], "geometry_attention": spec["attention"],
+            "optimization": optimization, "gpu_timeout_s": GPU_TIMEOUT, "min": 0, "max": 1,
             "retries": 0, "compute_region": None, "tex_mesh_face_limit": FACE_LIMIT,
             "status": "experimental-unaccepted", "renderer": "Blender 5.3.1 candidate"}
 
