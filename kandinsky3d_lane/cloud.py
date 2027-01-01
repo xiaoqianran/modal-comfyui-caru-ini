@@ -65,21 +65,25 @@ def ready(mode):
     # verified on GPU, not emulated on CPU.
     import libmesh, libsparse, librope, librepair_ops
     from kandinsky3d import Kandinsky3DGeometryPipeline, Kandinsky3DTexturePipeline
-    import sys
-    code = """import sys, importlib.util
-sys.argv = ["kandi-probe", "--cpu"]
-sys.path.insert(0, "/opt/ComfyUI")
-import comfy.options
-comfy.options.enable_args_parsing()
-spec = importlib.util.spec_from_file_location("kandi_probe", "/opt/Kandinsky3D/comfyui/__init__.py")
-nodes = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(nodes)
-assert nodes.LoadKandinsky3D.define_schema().node_id == "LoadKandinsky3D"
-assert nodes.GenerateKandinsky3DMesh.define_schema().node_id == "GenerateKandinsky3DMesh"
-"""
-    subprocess.run([sys.executable,"-c",code],check=True,timeout=60)
+    from .contracts import check_node_source
+    check_node_source(Path("/opt/Kandinsky3D/comfyui/__init__.py").read_text())
+    # Comfy Kitchen's Triton autotuner requires an actual CUDA driver even
+    # under --cpu. Do not stub the driver: check the native/ELF ABI here,
+    # and execute the real node schemas/kernels as the first GPU gate.
+    elf_files=[Path(m.__file__) for m in (libmesh,libsparse,librope,librepair_ops)]
+    fg=metadata.distribution("flex-gemm")
+    flex_files=[fg.locate_file(f) for f in fg.files or () if str(f).endswith(".so")]
+    if len(flex_files)!=1: raise RuntimeError("FlexGEMM CUDA module missing")
+    elf_files.extend(flex_files)
+    for path in elf_files:
+        header=subprocess.check_output(["readelf","-h",str(path)],text=True,timeout=5)
+        if "ELF64" not in header or "X86-64" not in header:
+            raise RuntimeError(f"wrong ELF machine: {path}")
+        cubins=subprocess.check_output(["cuobjdump","--list-elf",str(path)],text=True,timeout=10)
+        if "sm_120" not in cubins: raise RuntimeError(f"missing SM120 cubin in {path}")
     return {"ops":wheelvers,"torch":str(torch.__version__),"sdk":modal.__version__,
-            "native_imports":4,"pipeline_imports":2,"comfy_node_schemas":2}
+            "native_imports":4,"pipeline_imports":2,"native_sm120_elfs":5,
+            "comfy_source_contracts":2,"comfy_runtime_schema":"GPU-only - not yet validated"}
 
 
 @gpu.function(image=engine,cpu=4,memory=(16384,65536),timeout=GPU_TIMEOUT,startup_timeout=150,

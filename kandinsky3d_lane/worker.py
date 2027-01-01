@@ -87,6 +87,31 @@ def run(mode, image_bytes, mesh_bytes, run_id, seed, commit):
     t=perf_counter()
     try:
         with patch.object(custom_ops,"load_ext",no_build):
+            if mode in ("geo","both"):
+                # Real CUDA dispatch, not a mock. Fail before loading any model
+                # if a native extension or the official Comfy node API fails.
+                with timed("gpu_native_probe"):
+                    import flex_gemm
+                    p=torch.tensor([[.25,.25,.25],[.75,.75,.75]],device="cuda",dtype=torch.float32)
+                    sparse,count=libsparse.pcd_knn(p,p,1,.1)
+                    voxels=libmesh.voxels_from_points(p,8)
+                    half=torch.ones((1,1,8),device="cuda",dtype=torch.float16)
+                    swiglu=librope.swiglu(half,half)
+                    edges=librepair_ops.boundary_edges_cuda(torch.tensor([[0,1,2]],device="cuda",dtype=torch.int64))
+                    torch.cuda.synchronize()
+                    if count.tolist()!=[1,1] or sparse.flatten().tolist()!=[0,1] or int(voxels.sum())!=2 or edges.shape!=(3,2):
+                        raise RuntimeError("Kandinsky native kernel fixture mismatch")
+                    if not torch.allclose(swiglu,torch.nn.functional.silu(half),atol=0.002,rtol=0.002):
+                        raise RuntimeError("Kandinsky SwiGLU CUDA fixture mismatch")
+                    report["gpu_native_probes"]=["pcd_knn","voxels_from_points","swiglu","boundary_edges"]
+                with timed("comfy_node_probe"):
+                    sys.path.insert(0,"/opt/ComfyUI")
+                    spec=importlib.util.spec_from_file_location("official_kandi_nodes",SRC/"comfyui/__init__.py")
+                    nodes=importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(nodes)
+                    if nodes.LoadKandinsky3D.define_schema().node_id!="LoadKandinsky3D" or nodes.GenerateKandinsky3DMesh.define_schema().node_id!="GenerateKandinsky3DMesh":
+                        raise RuntimeError("official Comfy node schema mismatch")
+                    report["comfy_runtime_schemas"]=2
             if mode in ("tex","both"):
                 # The older Blender runtime may not support this driver/device. Run a tiny real
                 # six-view render before spending time on either model; do not treat it as inference.
@@ -97,11 +122,7 @@ def run(mode, image_bytes, mesh_bytes, run_id, seed, commit):
                     if len(views)!=6 or not all(np.isfinite(x).all() for x in normals+positions):
                         raise RuntimeError("incomplete or non-finite six-view probe")
             if mode in ("geo","both"):
-                sys.path.insert(0,"/opt/ComfyUI")
                 with timed("geo_load"):
-                    spec=importlib.util.spec_from_file_location("official_kandi_nodes",SRC/"comfyui/__init__.py")
-                    nodes=importlib.util.module_from_spec(spec)
-                    spec.loader.exec_module(nodes)
                     from kandinsky3d import Kandinsky3DGeometryPipeline
                     from functools import partial
                     # Bypass repeated pageable host staging in the pinned

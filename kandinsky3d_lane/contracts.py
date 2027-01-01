@@ -21,6 +21,23 @@ def plan(mode):
             "retries": 0, "compute_region": None, "tex_mesh_face_limit": FACE_LIMIT}
 
 
+def check_node_source(source):
+    """Verify the pinned node entry contracts without importing CUDA-only Comfy."""
+    import ast
+    tree=ast.parse(source)
+    classes={n.name:n for n in tree.body if isinstance(n,ast.ClassDef)}
+    expected={"LoadKandinsky3D":["cls","model","dino"],
+              "GenerateKandinsky3DMesh":["cls","pipeline","image","mask","seed","coarse_steps","detail_steps","target_faces"]}
+    for name,args in expected.items():
+        methods={n.name:n for n in classes[name].body if isinstance(n,ast.FunctionDef)}
+        if [a.arg for a in methods["execute"].args.args]!=args:
+            raise ValueError(f"upstream node signature changed: {name}")
+        schema=methods["define_schema"]
+        if not any(isinstance(n,ast.keyword) and n.arg=="node_id" and
+                   isinstance(n.value,ast.Constant) and n.value.value==name for n in ast.walk(schema)):
+            raise ValueError(f"upstream node ID changed: {name}")
+
+
 def verify_file(path, meta, full=True):
     size = path.stat().st_size
     if size != meta["size"]:

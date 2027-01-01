@@ -54,6 +54,20 @@ def test_plan_no_credentials(mode,monkeypatch,capsys):
     assert p["sources"]==c.plan(mode)["sources"] and p["compute_region"] is None and p["retries"]==0
 
 
+def test_cpu_schema_contract_does_not_import_cuda():
+    source = """
+class LoadKandinsky3D:
+    def define_schema(cls): return Schema(node_id="LoadKandinsky3D")
+    def execute(cls, model, dino=""): raise RuntimeError("not executed")
+class GenerateKandinsky3DMesh:
+    def define_schema(cls): return Schema(node_id="GenerateKandinsky3DMesh")
+    def execute(cls, pipeline, image, mask, seed, coarse_steps=0, detail_steps=0, target_faces=0):
+        raise RuntimeError("not executed")
+"""
+    c.check_node_source(source)
+    with pytest.raises(ValueError): c.check_node_source(source.replace("model, dino","wrong, dino"))
+
+
 def test_weights():
     assert c.plan("both")["weights_bytes"]==45_135_985_945
     for spec in c.LOCK.values():
