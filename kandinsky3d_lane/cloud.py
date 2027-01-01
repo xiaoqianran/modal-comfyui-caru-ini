@@ -28,7 +28,11 @@ native=(source.apt_install("git","curl","xz-utils","build-essential","libgl1","l
         .run_commands("timeout 150 bash /opt/kandi-build.sh install")
         .add_local_file(HERE/"patch_blender.py","/opt/kandi-patch-blender.py",copy=True)
         .add_local_file(HERE/"blender-candidate.sh","/opt/kandi-blender-candidate.sh",copy=True)
-        .run_commands("timeout 300 bash /opt/kandi-blender-candidate.sh"))
+        .run_commands("timeout 300 bash /opt/kandi-blender-candidate.sh")
+        # Keep the validated large renderer layer immutable; repair the stale
+        # pip wheel bytecode in its own small, reusable image layer.
+        .add_local_file(HERE/"stabilize_blender_bytecode.py","/opt/kandi-stabilize-blender.py",copy=True)
+        .run_commands("timeout 30 python /opt/kandi-stabilize-blender.py"))
 engine=pkg(native.env({"HF_HUB_OFFLINE":"1","TRANSFORMERS_OFFLINE":"1","PYTORCH_CUDA_ALLOC_CONF":"expandable_segments:True",
                        "BLENDER_PATH":"/opt/blender-5.3.1-linux-x64/blender","OMP_NUM_THREADS":"4",
                        "TRITON_CACHE_DIR":"/data/kandinsky3d/triton/py312-cu128-t271-sm120-9e93523"}))

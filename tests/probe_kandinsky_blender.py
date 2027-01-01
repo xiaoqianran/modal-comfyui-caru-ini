@@ -7,6 +7,7 @@ import argparse
 import importlib.util
 import json
 import os
+import py_compile
 from pathlib import Path
 import shutil
 import tempfile
@@ -15,6 +16,7 @@ from time import perf_counter
 import numpy as np
 import trimesh
 from kandinsky3d_lane.patch_blender import patch_renderer
+from kandinsky3d_lane.stabilize_blender_bytecode import stabilize_bridge
 from kandinsky3d_lane.render_control import guarded_renderer, validate_conditioning
 
 
@@ -23,7 +25,11 @@ def run_version(upstream, binary, resolution):
         tmp=Path(tmp)
         for name in ("blender.py","blender_six_view.py"):
             shutil.copyfile(upstream/name,tmp/name)
+        # Reproduce pip's possible unchecked source cache before patching.
+        py_compile.compile(str(tmp/"blender.py"),doraise=True,
+                           invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
         patch_renderer(tmp)
+        stabilize_bridge(tmp/"blender.py")
         spec=importlib.util.spec_from_file_location("kandi_fixture_bridge",tmp/"blender.py")
         bridge=importlib.util.module_from_spec(spec)
         spec.loader.exec_module(bridge)

@@ -131,6 +131,9 @@ def validate_conditioning(result, resolution, *, fixture=False):
 
 @contextmanager
 def guarded_renderer(bridge):
+    from .stabilize_blender_bytecode import PATCH_LEVEL
+    if getattr(bridge,"KANDI_RENDER_PATCH_LEVEL",None)!=PATCH_LEVEL:
+        raise RuntimeError("Blender bridge runtime patch missing (possibly stale wheel bytecode)")
     # Patch only the imported upstream Blender module's subprocess binding,
     # not the process-wide subprocess module or unrelated workflow stages.
     adapter=SimpleNamespace(run=supervised_run, TimeoutExpired=subprocess.TimeoutExpired)

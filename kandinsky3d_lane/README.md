@@ -74,6 +74,8 @@ The latest stable 5.3.1 initially failed on the removed compositor API and then 
 
 Mask IoU 1.0, all position P95 errors zero, and normal, depth, cosine and camera arrays equal element-by-element at both resolutions. Both comparisons pass the tighter synthetic fixture gate (maximum per-pass absolute error ≤0.001 and mask IoU ≥0.999). 5.3.1 is now the pinned candidate; no silent renderer fallback or new GPU claim. These small CPU fixture timings are not GPU inference benchmarks. The local 21-test suite passed, including timeout process-tree cleanup, preservation of an independent process, blank-AOV rejection and the candidate opt-in. No cloud resource was launched after the failed GPU attempt. The replacement renderer's CPU image layer is prepared in code but not built remotely yet. A GPU rerun requires new approval.
 
+The subsequent Modal CPU incremental build reused every native wheel layer and produced six 5.3.1 render passes, but the EXR reader executed stale wheel bytecode despite patched source. The traceback used the original source line numbers, reproducing the unchecked-hash bytecode risk. The position pass is RGBA with vector coordinates stored as R→X, G→Y, B→Z, already verified against 4.1.1 in the CPU A/B. A separate small final image layer regenerates checked-hash bytecode and the live bridge must expose the patch marker; the test recreates unchecked-cache behavior. This avoids rebuilding or redownloading the Blender layer.
+
 Reproduce the CPU-only A/B with verified local Blender installations and a checkout of the pinned source, then compare generated JSON:
 
 ```sh
