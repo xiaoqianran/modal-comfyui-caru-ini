@@ -19,6 +19,9 @@ from .cpu_stage import CpuStage,bind_cached_projection,file_sha,mesh_sha,read_st
 from .def_replay import capture_inputs,capture_outputs,_comparison
 from .memory_probe import host_snapshot
 
+BASE_IMAGE_ID="im-6vVSZirFiPKa2VBTn8bOAq"
+BASE_PROFILE="yuqueaaa"
+BASE_ENV="main"
 FIXED_MESH_SHA="5cb3159434146001a7ddb7f7abd123935cec678478157897c9968913242054ef"
 FIXED_IMAGE_SHA="1e284ff23629428940c5095cac4dbe8ffa161f748e3c71ecddf6984e01728535"
 SEED=42
@@ -38,11 +41,18 @@ def plan():
         "quality":QUALITY.copy(),"tex_dtype":"BF16","seed":SEED,
         "CPU":{"cores":4,"requested_mib":8192,"limit_mib":32768,"timeout_s":CPU_TIMEOUT,"startup_s":STARTUP_TIMEOUT},
         "GPU":{"cores":4,"requested_mib":16384,"limit_mib":65536,"timeout_s":GPU_TIMEOUT,"startup_s":STARTUP_TIMEOUT},
-        "retries":0,"compute_region":None,"weights":LOCK["tex"]["id"]+"@"+LOCK["tex"]["revision"]}
+        "retries":0,"compute_region":None,"base_image_id":BASE_IMAGE_ID,"weights":LOCK["tex"]["id"]+"@"+LOCK["tex"]["revision"]}
 
 
 def _sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def source_fingerprints():
+    """Bind exact checked-out lane bytes across CPU and GPU imports."""
+    folder=Path(__file__).resolve().parent
+    return {str(p.relative_to(folder)).replace("\\","/"):file_sha(p)
+            for p in sorted(folder.glob("*.py"))}
 
 
 def array_sha(value):
@@ -321,7 +331,7 @@ def prepare_diagnostic(image_bytes,mesh_bytes,prep_id,source_commit,ready,root,c
     mesh=load_source(mesh_bytes)
     folder=Path(root)/"fixed-color"/prep_id/"prepared"
     report={"prep_id":prep_id,"source_commit":source_commit,"plan":plan(),"ready":ready,
-            "prepared":prepare_mesh_artifacts(mesh,folder)}
+            "prepared":prepare_mesh_artifacts(mesh,folder),"source_fingerprints":source_fingerprints()}
     path=folder/"receipt.json"
     path.write_text(json.dumps(report,indent=2))
     commit()
@@ -355,7 +365,7 @@ def run_diagnostic(image_bytes,mesh_bytes,prep_id,prep_receipt_sha,run_id,source
     prep_path=prep_folder/"receipt.json"
     if file_sha(prep_path)!=prep_receipt_sha:raise RuntimeError("CPU preparation receipt not the approved one")
     prep=json.loads(prep_path.read_text())
-    if prep["prep_id"]!=prep_id or prep["source_commit"]!=source_commit or prep["plan"]!=plan():
+    if prep["prep_id"]!=prep_id or prep["source_commit"]!=source_commit or prep["plan"]!=plan() or prep["source_fingerprints"]!=source_fingerprints():
         raise RuntimeError("prepared receipt source/settings changed")
     # Don't allocate another texture GPU to retry a failed diagnostic.
     out=Path(root)/"fixed-color"/prep_id/"runs"/run_id
@@ -363,7 +373,7 @@ def run_diagnostic(image_bytes,mesh_bytes,prep_id,prep_receipt_sha,run_id,source
     cap=out/"capture"
     report={"run_id":run_id,"prep_id":prep_id,"prep_receipt_sha256":prep_receipt_sha,
         "source_commit":source_commit,"plan":plan(),"actual_gpu":torch.cuda.get_device_name(),
-        "actual_sm":"89","status":"running","stage_s":{},"host_stages":{}}
+        "actual_sm":"89","source_fingerprints":source_fingerprints(),"status":"running","stage_s":{},"host_stages":{}}
     peak=None;cgroup_peak=None
     smi=subprocess.Popen(["nvidia-smi","--id=0","--query-gpu=memory.used","--format=csv,noheader,nounits",
                           "--loop-ms=500"],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)

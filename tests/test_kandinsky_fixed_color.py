@@ -15,6 +15,7 @@ def test_offline_plan_and_fixed_mode(capsys,monkeypatch):
     assert cli.main(["plan"])==0
     p=json.loads(capsys.readouterr().out)
     assert p["gpu"]=="L40S" and p["diffusion_calls"]==1 and p["geometry_inference"]==0
+    assert p["base_image_id"]==c.BASE_IMAGE_ID
     assert p["same_gpu_def_bakes"]==2 and p["quality"]==c.QUALITY and p["GPU"]["timeout_s"]==300
     with pytest.raises(ValueError):c.fixed_inputs(b"wrong",b"wrong")
     with pytest.raises(SystemExit):cli.main(["run"])
@@ -114,3 +115,52 @@ def test_glb_packing_exact_raw_arrays():
     assert report["basecolor_png_exact"] and report["roughness_g_exact"] and report["metallic_b_exact"]
     changed=baked.copy();changed[0,0,4]^=1
     with pytest.raises(RuntimeError,match="altered"):c.verify_glb_packing(glb,changed)
+
+def test_fixed_image_factory_uses_only_verified_cached_parent():
+    import ast
+    import types
+    # Execute the actual factory, without importing the real cloud module
+    # (the test must not resolve an image or allocate anything on Modal).
+    path=Path(c.__file__).with_name("cloud.py")
+    node=next(n for n in ast.parse(path.read_text()).body
+              if isinstance(n,ast.FunctionDef) and n.name=="fixed_color_apps")
+    child=object()
+    base=SimpleNamespace(object_id=c.BASE_IMAGE_ID,add_local_dir=Mock(return_value=child))
+    from_id=Mock(return_value=base)
+    registrations=[]
+    class App:
+        def __init__(self,name):self.name=name
+        def function(self,**kw):
+            def reg(f):
+                registrations.append((self.name,kw,f))
+                return f
+            return reg
+    ns={"__package__":"kandinsky3d_lane","modal":SimpleNamespace(Image=SimpleNamespace(from_id=from_id),App=App),
+        "HERE":path.parent,"vol":object(),"shared":{"retries":0,"min_containers":0,"max_containers":1},
+        "prepare_color":lambda *a:None,"infer_color":lambda *a:None}
+    exec(compile(ast.Module(body=[node],type_ignores=[]),str(path),"exec"),ns)
+    factory=ns["fixed_color_apps"]
+    with pytest.raises(ValueError):factory("im-unverified")
+    from_id.assert_not_called()
+    a,p,g,f,image=factory(c.BASE_IMAGE_ID)
+    from_id.assert_called_once_with(c.BASE_IMAGE_ID)
+    base.add_local_dir.assert_called_once_with(path.parent,"/root/kandinsky3d_lane",copy=True,
+                                             ignore=["**/__pycache__/**","**/*.pyc"])
+    assert image is child and len(registrations)==2
+    assert registrations[0][1]["timeout"]==240 and not registrations[0][1].get("gpu")
+    assert registrations[1][1]["timeout"]==300 and registrations[1][1]["gpu"]=="L40S"
+    assert all(k["image"] is child and k["retries"]==0 for _,k,_ in registrations)
+    # Image lookup failure must propagate, not silently rebuild.
+    from_id.side_effect=RuntimeError("base image unavailable")
+    with pytest.raises(RuntimeError,match="unavailable"):factory(c.BASE_IMAGE_ID)
+
+
+def test_source_fingerprint_binding_detects_changed_runtime_code():
+    fingerprint=c.source_fingerprints()
+    assert fingerprint["fixed_color.py"]==c.file_sha(Path(c.__file__))
+    assert fingerprint["cloud.py"]==c.file_sha(Path(c.__file__).with_name("cloud.py"))
+    assert all(len(v)==64 for v in fingerprint.values())
+    assert b"\r\n" not in Path(c.__file__).with_name("arch_adapter.py").read_bytes()
+    with pytest.raises(RuntimeError,match="source mismatch"):
+        cli.check_cpu_result({"plan":c.plan(),"source_commit":"0"*40,
+          "source_fingerprints":{**fingerprint,"cloud.py":"1"*64},"receipt_sha256":"2"*64},"0"*40)

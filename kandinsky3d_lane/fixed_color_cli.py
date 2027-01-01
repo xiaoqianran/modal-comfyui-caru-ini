@@ -7,7 +7,7 @@ import re
 import subprocess
 import uuid
 
-from .fixed_color import plan,fixed_inputs,validate_run_id,CPU_TIMEOUT,GPU_TIMEOUT,STARTUP_TIMEOUT,PREP_NAMES
+from .fixed_color import plan,fixed_inputs,validate_run_id,CPU_TIMEOUT,GPU_TIMEOUT,STARTUP_TIMEOUT,PREP_NAMES,BASE_IMAGE_ID,BASE_PROFILE,BASE_ENV,source_fingerprints
 from .cpu_stage import MAX_STAGE_BYTES
 
 def sha(data):return hashlib.sha256(data).hexdigest()
@@ -43,7 +43,7 @@ def download(volume,remote,path,record):
     temp.replace(path)
 
 def check_cpu_result(result,commit):
-    if (result["plan"]!=plan() or result["source_commit"]!=commit or
+    if (result["plan"]!=plan() or result["source_commit"]!=commit or result["source_fingerprints"]!=source_fingerprints() or
         not re.fullmatch("[a-f0-9]{64}",result["receipt_sha256"])):
         raise RuntimeError("CPU receipt configuration/source mismatch")
     validate_run_id(result["prep_id"])
@@ -89,6 +89,7 @@ def main(argv=None):
         print(json.dumps(plan(),indent=2));return 0
     if not a.profile or not a.image or not a.mesh:
         p.error("explicit profile and exact fixed image/mesh required")
+    if a.profile!=BASE_PROFILE or a.env!=BASE_ENV:p.error("fixed-color cached image is bound to yuqueaaa/main")
     if a.action=="prepare" and not a.approve_cpu:p.error("requires approved CPU preparation")
     if a.action=="run" and (not a.approve_once or not a.prep_dir):p.error("requires passed CPU receipt and one approved GPU attempt")
     raw=a.image.read_bytes();mesh=a.mesh.read_bytes()
@@ -103,8 +104,9 @@ def main(argv=None):
         dest=a.out/rid;dest.mkdir(parents=True,exist_ok=False)
         print("CPU preparation receipt directory:",dest,flush=True)
         write_json(dest/"intent.json",{"source_commit":commit,"profile":a.profile,"env":a.env,"prep_id":rid,"plan":plan()})
-        fn=RecordImage(cloud.engine89,cloud.prepare_color,dest/"cpu-image-identity.json")
-        result=runner.bounded(cloud.color_abi,fn,(raw,mesh,rid,commit),a.env,CPU_TIMEOUT+STARTUP_TIMEOUT,dest,"preflight")
+        cpu_app,prepare,_,_,image=cloud.fixed_color_apps(BASE_IMAGE_ID)
+        fn=RecordImage(image,prepare,dest/"cpu-image-identity.json")
+        result=runner.bounded(cpu_app,fn,(raw,mesh,rid,commit),a.env,CPU_TIMEOUT+STARTUP_TIMEOUT,dest,"preflight")
         check_cpu_result(result,commit)
         write_json(dest/"result.json",result);print(json.dumps(result,indent=2));return 0
     prep=a.prep_dir
@@ -132,6 +134,7 @@ def main(argv=None):
         if len(remote_receipt)>1<<20:raise RuntimeError("unexpected CPU receipt size")
     if sha(remote_receipt)!=result["receipt_sha256"]:
         raise RuntimeError("remote CPU receipt hash mismatch")
+    _,_,gpu_app,infer,image=cloud.fixed_color_apps(BASE_IMAGE_ID)
     rid=uuid.uuid4().hex
     # A failed attempt intentionally consumes this approved one-shot lock.
     with (prep/"approved-gpu-once.lock").open("x",encoding="utf-8") as lock:lock.write(rid+"\n")
@@ -139,10 +142,10 @@ def main(argv=None):
     print("GPU diagnostic receipt directory:",dest,flush=True)
     write_json(dest/"cpu-preflight-reference.json",{"prep_id":prep_id,"source_commit":commit,"cpu_app_id":app,
                 "cpu_image_id":image_identity,"receipt_sha256":result["receipt_sha256"],"profile":a.profile})
-    fn=RecordImage(cloud.engine89,cloud.infer_color,dest/"gpu-image-identity.json",expected=image_identity)
-    report=runner.bounded(cloud.color_gpu,fn,(raw,mesh,prep_id,result["receipt_sha256"],rid,commit),a.env,GPU_TIMEOUT+STARTUP_TIMEOUT,dest,"infer")
+    fn=RecordImage(image,infer,dest/"gpu-image-identity.json",expected=image_identity)
+    report=runner.bounded(gpu_app,fn,(raw,mesh,prep_id,result["receipt_sha256"],rid,commit),a.env,GPU_TIMEOUT+STARTUP_TIMEOUT,dest,"infer")
     write_json(dest/"result.json",report)
-    if report["status"]!="ok" or report["run_id"]!=rid or report["prep_id"]!=prep_id or report["color_diagnosis"]["diffusion_calls"]!=1 or report["color_diagnosis"]["same_gpu_bakes"]!=2:
+    if report["status"]!="ok" or report["source_fingerprints"]!=source_fingerprints() or report["run_id"]!=rid or report["prep_id"]!=prep_id or report["color_diagnosis"]["diffusion_calls"]!=1 or report["color_diagnosis"]["same_gpu_bakes"]!=2:
         raise RuntimeError("diagnostic did not complete one diffusion + two bakes")
     required={"input.npz","input.json","diffusion.safetensors","diffusion.json","output.npz","output.json","prefill.npz","prefill.json"}
     expected=set(required)
