@@ -72,6 +72,35 @@ def resolve_compute_regions(env=None, *, local=True):
     return list(dict.fromkeys(regions))
 
 
+def resolve_ming_residency(workflow, gpu, env=None):
+    """Only opt in for the dedicated Ming workflow and compatible single GPU."""
+    if workflow != "custom-ming-design-layer":
+        return "single"
+    env = os.environ if env is None else env
+    mode = env.get("MING_RESIDENCY", "single")
+    if mode not in ("single", "dual"):
+        raise ValueError("MING_RESIDENCY must be single or dual")
+    if mode == "dual" and gpu.strip().upper() not in {"B200", "B200+", "B300"}:
+        raise ValueError("MING_RESIDENCY=dual requires one B200/B200+/B300")
+    return mode
+
+
+def require_recovered_media_storage(workflow, config_path=None):
+    """Do not run the newly recovered H3 chain with ordinary Modal US at-rest storage.
+
+    Scope is only the recovered chain; existing regional world-sandbox gates
+    and other workflow defaults are unchanged. No environment bypass. A new
+    reviewed regional scratch/bucket execution route or rights-holder approval
+    for this storage/processing/display scope is needed before opening this path.
+    Offline graph/schema/build-job inspection remains possible.
+    """
+    chain = "custom-pika-relay-foley"
+    selected = (workflow == chain or
+                (config_path is not None and os.path.basename(os.path.dirname(str(config_path))) == chain))
+    if selected:
+        raise RuntimeError("custom-pika-relay-foley is offline-only: ordinary Modal persistent storage is not authorized by the H3 community-license territory. Review a compliant regional storage/processing route before downloading, deployment or acceptance.")
+
+
 def log_event(event, **fields):
     print(json.dumps({"event": event, "container_id": os.getenv("MODAL_TASK_ID"),
                       "time": time.time(), **fields}, ensure_ascii=False), flush=True)

@@ -1,0 +1,97 @@
+{
+  "10": {
+    "class_type": "Ming02DesignBF16",
+    "inputs": {
+      "prompt": "A seaside bookstore at dawn. Four distinct depth planes, no text.",
+      "width": 2048,
+      "height": 2048,
+      "seed": 42
+    }
+  },
+  "11": {
+    "class_type": "Ming02DesignBF16",
+    "inputs": {
+      "prompt": "A mountain greenhouse in rain. Four distinct depth planes, no text.",
+      "width": 2048,
+      "height": 2048,
+      "seed": 43
+    }
+  },
+  "15": {
+    "class_type": "Ming02DesignPairReady",
+    "inputs": {
+      "first": [
+        "10",
+        0
+      ],
+      "second": [
+        "11",
+        0
+      ]
+    }
+  },
+  "21": {
+    "class_type": "Ming02DesignLayerBF16",
+    "inputs": {
+      "image": [
+        "15",
+        0
+      ],
+      "num_layers": 4,
+      "specification": "",
+      "seed": 42
+    }
+  },
+  "22": {
+    "class_type": "Ming02DesignLayerBF16",
+    "inputs": {
+      "image": [
+        "15",
+        1
+      ],
+      "num_layers": 4,
+      "specification": "",
+      "seed": 43
+    }
+  },
+  "31": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "10",
+        0
+      ],
+      "filename_prefix": "ming/pair-1-design"
+    }
+  },
+  "32": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "11",
+        0
+      ],
+      "filename_prefix": "ming/pair-2-design"
+    }
+  },
+  "41": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "21",
+        0
+      ],
+      "filename_prefix": "ming/pair-1-layer"
+    }
+  },
+  "42": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "22",
+        0
+      ],
+      "filename_prefix": "ming/pair-2-layer"
+    }
+  }
+}

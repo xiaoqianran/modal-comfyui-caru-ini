@@ -1,0 +1,27 @@
+{
+  "10": {
+    "class_type": "Ming02DesignBF16",
+    "inputs": {
+      "prompt": "A clean editorial poster of a contemporary seaside bookstore at sunrise, layered illustration: sunlit sky, distant hills, storefront and foreground potted plants. Four coherent depth layers. No text, no watermark.",
+      "width": 2048,
+      "height": 2048,
+      "seed": 42
+    },
+    "_meta": {
+      "title": "Ming 0.2 Design · 2K BF16"
+    }
+  },
+  "30": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "10",
+        0
+      ],
+      "filename_prefix": "ming/design"
+    },
+    "_meta": {
+      "title": "Save original 2K design"
+    }
+  }
+}

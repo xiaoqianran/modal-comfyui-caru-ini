@@ -11,6 +11,9 @@ WORKFLOW = os.getenv("WORKFLOW", "comfyui-pixal3d-trellis2")
 # Only the local entrypoint reads the workspace config. Modal imports this
 # module again in the remote container, where workflows/ is not mounted.
 CONFIG = Path(os.getenv("MODEL_CONFIG_PATH") or ROOT / "workflows" / WORKFLOW / "models.json")
+if modal.is_local():
+    from runtime_policy import require_recovered_media_storage
+    require_recovered_media_storage(WORKFLOW, CONFIG)
 # 同名 Volume 供下载与推理共用；默认保持现有缓存，试点时可显式切换。
 MODEL_VOLUME_NAME = os.getenv("MODEL_VOLUME_NAME", "model-store")
 volume = modal.Volume.from_name(MODEL_VOLUME_NAME, create_if_missing=True, version=2)

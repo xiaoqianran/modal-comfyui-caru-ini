@@ -14,7 +14,8 @@ from urllib.parse import urlsplit
 
 import modal
 
-from runtime_policy import resolve_policy, resolve_compute_regions, log_event, wait_for_server, stop_process
+from runtime_policy import (resolve_policy, resolve_compute_regions, resolve_ming_residency,
+                            require_recovered_media_storage, log_event, wait_for_server, stop_process)
 from storage.delivery import DEFAULT_VOLUME, token, build_receipt, publish_receipt, receipt_key, validate_receipt
 
 # Modal 镜像构建与应用声明顺序（必须保持）：
@@ -33,6 +34,9 @@ from storage.delivery import DEFAULT_VOLUME, token, build_receipt, publish_recei
 # ============================================================================
 root_dir = Path(__file__).parent
 WORKFLOW = os.getenv("WORKFLOW", "comfyui-pixal3d-trellis2")
+# The recovered H3/Foley chain is retained for offline graph review only until
+# its persistent data path has a separately verified legal/storage design.
+require_recovered_media_storage(WORKFLOW)
 WORKFLOW_DIR = root_dir / "workflows" / WORKFLOW
 REMOTE_WORKFLOW_DIR = Path("/root/workflows") / WORKFLOW
 config_dir = WORKFLOW_DIR if (WORKFLOW_DIR / "models.json").exists() else REMOTE_WORKFLOW_DIR
@@ -77,10 +81,13 @@ MODAL_REGIONS = resolve_compute_regions(local=modal.is_local())
 IS_BLACKWELL = GPU_TYPE.strip().upper() in {"B200", "B200+", "B300"}
 HIGH_VRAM_GPUS = {"H200", "B200", "B200+", "B300", "RTX-PRO-6000", "RTX PRO 6000", "RTX PRO 6000 BLACKWELL"}
 HIGH_VRAM = (GPU_TYPE.strip().upper() in HIGH_VRAM_GPUS or model_config.get("highvram", False)) and not model_config.get("disable_highvram", False)
-DUAL_COMFYUI = GPU_TYPE.strip().upper() == "B300"
+MING_RESIDENCY = resolve_ming_residency(WORKFLOW, GPU_TYPE)
+DUAL_COMFYUI = GPU_TYPE.strip().upper() == "B300" and MING_RESIDENCY != "dual"
 COMFY_PORTS = (8000, 8001) if DUAL_COMFYUI else (8000,)
-COMFY_VER = os.getenv("COMFY_VER")
+COMFY_VER = os.getenv("COMFY_VER") or model_config.get("comfy_version")
 POLICY = resolve_policy(WORKFLOW, model_config)
+if MING_RESIDENCY == "dual" and POLICY.snapshot != "off":
+    raise ValueError("Ming dual residency has not been validated with GPU Snapshot")
 DELIVERY_MODE = os.getenv("COMFYUI_DELIVERY_MODE", "legacy")
 if DELIVERY_MODE not in ("legacy", "cpu"):
     raise ValueError("COMFYUI_DELIVERY_MODE must be legacy or cpu")
@@ -97,6 +104,8 @@ def _deployment_version():
               "model_volume": os.getenv("MODEL_VOLUME_NAME", "model-store"),
               "gpu": GPU_TYPE, "regions": MODAL_REGIONS, "comfy_ver": COMFY_VER,
               "policy": vars(POLICY), "delivery": DELIVERY_MODE}
+    if WORKFLOW == "custom-ming-design-layer":
+        config["ming_residency"] = MING_RESIDENCY
     digest.update(json.dumps(config, sort_keys=True).encode("utf-8"))
     paths = [root_dir / name for name in ("comfyui.py", "runtime_policy.py",
              "storage/delivery.py", "storage/execution.py", "storage/output_formats.py", "storage/hf_sync.py",
@@ -378,6 +387,44 @@ if comfy_plugins_ext:
     for plugin in comfy_plugins_ext:
         image = install_ext_plugin(image, plugin)
 
+# The video Foley stage uses the pinned original provider, not a second
+# ComfyUI server or downloaded-on-demand plugin. Reuse the base image.
+if WORKFLOW == "custom-pika-relay-foley":
+    # TorchAudio 2.11 uses the stable Torch ABI; releases are no longer
+    # synchronized with Torch. Keep the actual CUDA variant and official
+    # precompiled wheel digest pinned, rather than requesting a nonexistent 2.15.
+    foley_audio_wheel = (
+        "https://download-r2.pytorch.org/whl/cu134/"
+        "torchaudio-2.11.1%2Bcu134-py3-none-manylinux_2_28_x86_64.whl"
+        "#sha256=f9a07c6a362c9ff88643374ee3dc7fa225e8a4204ccae535d7f80dfc3aba05a0"
+        if IS_BLACKWELL else
+        "https://download-r2.pytorch.org/whl/cu130/"
+        "torchaudio-2.11.0%2Bcu130-cp311-cp311-manylinux_2_28_x86_64.whl"
+        "#sha256=f6e1e3ab31abfa81f5c8801a0eab769d5308514dc644bb39dcf0a9057f364f16"
+    )
+    image = image.run_commands(
+        "uv pip install --system --no-deps " + shlex.quote(foley_audio_wheel),
+        "python -c " + shlex.quote(
+            "from importlib.metadata import version; from pathlib import Path; "
+            "Path('/tmp/foley-torch-constraints.txt').write_text(''.join("
+            "p+'=='+version(p)+chr(10) for p in ('torch','torchvision','torchaudio')))"
+        ),
+        "uv pip install --system --constraint /tmp/foley-torch-constraints.txt "
+        "transformers==4.57.6 diffusers==0.33.1 timm==1.0.15 "
+        "accelerate==1.6.0 loguru==0.7.3 omegaconf==2.3.0 "
+        "numpy==1.26.4 scipy==1.15.3 "
+        "'descript-audiotools @ git+https://github.com/descriptinc/audiotools@348ebf2034ce24e2a91a553e3171cb00c0c71678'",
+        "git init -q /opt/comfy-hunyuan-foley && "
+        "git -C /opt/comfy-hunyuan-foley remote add origin https://github.com/Tencent-Hunyuan/HunyuanVideo-Foley.git && "
+        "git -C /opt/comfy-hunyuan-foley fetch -q --depth 1 origin df7b005b5023df2a9b73e1d66dd51d452799884e && "
+        "git -C /opt/comfy-hunyuan-foley checkout -q FETCH_HEAD -- hunyuanvideo_foley LICENSE NOTICE",
+        "PYTHONPATH=/opt/comfy-hunyuan-foley python -c "
+        + shlex.quote("from hunyuanvideo_foley.utils import model_utils, feature_utils"),
+    ).add_local_dir(
+        root_dir / "vendor_nodes" / "hunyuan_foley_frames",
+        "/root/comfy/ComfyUI/custom_nodes/hunyuan_foley_frames", copy=True,
+    )
+
 # Bake in the reverse-proxy fix so workflow save works behind Modal's edge
 # proxy, independent of user plugin config (see vendor_nodes/reverse_proxy_fix).
 image = image.add_local_dir(
@@ -431,6 +478,34 @@ if WORKFLOW in {
             copy=True,
         )
 # ============================================================================
+# Ming 0.2: author-native BF16 inference, since the Comfy repack lacks a
+# full-precision 0.2 Design text encoder and a published Layer workflow.
+# Keep this isolated to its dedicated workflow image; never upgrade CUDA Torch.
+if WORKFLOW == "custom-ming-design-layer":
+    ming_commit = "041945f5c36d20cbf0fc6debc0a810a747e19644"
+    image = image.run_commands(
+        "git init /opt/ming-image && "
+        f"git -C /opt/ming-image fetch --depth=1 https://github.com/inclusionAI/Ming-Image.git {ming_commit} && "
+        "git -C /opt/ming-image checkout --detach FETCH_HEAD && "
+        f"test $(git -C /opt/ming-image rev-parse HEAD) = {ming_commit}",
+        "python -c \"from importlib.metadata import version; "
+        "from pathlib import Path; Path('/tmp/ming-torch-constraints.txt').write_text("
+        "''.join(n+'=='+version(n)+chr(10) for n in ('torch','torchvision')))\"",
+        "uv pip install --system --only-binary=:all: "
+        "--constraint /tmp/ming-torch-constraints.txt "
+        "transformers==4.57.1 diffusers==0.36.0 accelerate==1.13.0 "
+        "safetensors==0.7.0 tokenizers==0.22.2 huggingface-hub==0.34.0 "
+        "peft==0.17.0 Pillow==10.4.0 requests==2.32.3 tqdm==4.67.1 "
+        "typing-extensions==4.15.0",
+        # CPU import gate: catches author API/dependency regressions before GPU.
+        "cd /opt/ming-image && python -c \"import infer, modeling_bailingmm2, "
+        "processing_bailingmm2; assert callable(infer.run_generation); "
+        "assert callable(infer.load_model_and_processor)\"",
+    ).add_local_dir(
+        root_dir / "vendor_nodes" / "ming_design_chain",
+        "/root/comfy/ComfyUI/custom_nodes/ming_design_chain",
+        copy=True,
+    )
 # Qwen-Image-2.1: fix missing os.memfd_create in ComfyUI only, without PYTHONPATH overrides.
 if WORKFLOW in {"comfyui-qwen-image-2-1", "comfyui-b300-image-video-suite"}:
     image = image.add_local_file(
@@ -467,6 +542,26 @@ image = image.uv_pip_install("boto3", "imageio-ffmpeg").add_local_file(
        "COMFYUI_APP_NAME": APP_NAME, "COMFYUI_OUTPUT_VOLUME_NAME": OUTPUT_VOLUME_NAME,
        "COMFYUI_DELIVERY_MODE": DELIVERY_MODE,
        "COMFYUI_DEPLOYMENT_VERSION": DEPLOYMENT_VERSION})
+if WORKFLOW == "custom-ming-design-layer":
+    image = image.env({"MING_RESIDENCY": MING_RESIDENCY})
+# Optional private UHD parity probe. All build steps must precede runtime mounts.
+if WORKFLOW == "custom-pika-relay-foley" and os.getenv("COMFYUI_VIDEO_UHD_AB") == "1":
+    from vendor_nodes.caru_video_uhd import UHD_WHEEL
+    wheel_url, expected_hash = UHD_WHEEL.split("#sha256=")
+    wheel_path = "/tmp/" + wheel_url.rsplit("/", 1)[-1]
+    fetch = ("import hashlib, urllib.request; from pathlib import Path; "
+             f"p=Path({wheel_path!r}); urllib.request.urlretrieve({wheel_url!r}, p); "
+             f"assert hashlib.file_digest(p.open('rb'), 'sha256').hexdigest() == {expected_hash!r}; "
+             f"print('CV-CUDA wheel SHA256 verified: {expected_hash}')")
+    image = image.run_commands(
+        "python -c " + shlex.quote(fetch),
+        "uv pip install --system --no-deps --only-binary :all: " + shlex.quote(wheel_path),
+        "rm " + shlex.quote(wheel_path),
+    ).add_local_dir(
+        root_dir / "vendor_nodes" / "caru_video_uhd",
+        "/root/comfy/ComfyUI/custom_nodes/caru_video_uhd", copy=True,
+    )
+
 # runtime_policy is imported when Modal deserializes this source module.
 image = image.add_local_python_source("runtime_policy", "storage.delivery", "storage.execution", "storage.output_formats")
 
@@ -526,6 +621,7 @@ def download_models():
     retries=0,
     max_containers=1,  # Hard cap: never start a second B300 container for this app.
     startup_timeout=1800 if WORKFLOW == "010-minimax-h3-b200plus-suite" else 300,
+    memory=(8192, 131072) if WORKFLOW == "custom-ming-design-layer" else None,
     gpu=GPU_TYPE,
     region=MODAL_REGIONS,
     volumes={
