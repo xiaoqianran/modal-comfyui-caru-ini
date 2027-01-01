@@ -21,7 +21,7 @@ base = (modal.Image.debian_slim(python_version="3.11").apt_install("libgomp1", "
         .uv_pip_install(rc_url, uv_version=uv)
         .add_local_python_source("fvdb_mesh"))
 
-@app.function(image=base, cpu=1, memory=4096, region="us", timeout=240, retries=0)
+@app.function(image=base, cpu=1, memory=4096, timeout=240, retries=0)
 def preflight():
     import importlib.metadata as md
     import inspect

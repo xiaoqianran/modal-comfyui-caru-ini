@@ -57,6 +57,21 @@ def resolve_policy(workflow, config, env=None):
     return RuntimePolicy(profile, snapshot, seconds, warmup)
 
 
+def resolve_compute_regions(env=None, *, local=True):
+    """None is Modal global auto-placement; MODAL_REGION is runtime location."""
+    env = os.environ if env is None else env
+    raw = env.get("MODAL_COMPUTE_REGION")
+    if raw is None and local:
+        # Legacy explicit override on the deployment machine only.
+        raw = env.get("MODAL_REGION")
+    if raw is None or raw.strip().lower() in ("", "auto", "global"):
+        return None
+    regions = [part.strip().lower() for part in raw.split(",")]
+    if any(not region or region in ("auto", "global") for region in regions):
+        raise ValueError("MODAL_COMPUTE_REGION must be auto/global or comma-separated regions")
+    return list(dict.fromkeys(regions))
+
+
 def log_event(event, **fields):
     print(json.dumps({"event": event, "container_id": os.getenv("MODAL_TASK_ID"),
                       "time": time.time(), **fields}, ensure_ascii=False), flush=True)

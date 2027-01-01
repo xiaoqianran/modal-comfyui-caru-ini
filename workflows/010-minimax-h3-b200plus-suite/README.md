@@ -7,20 +7,9 @@
 - 视频 VAE：`minimax_h3_video_vae_int8_convrot.safetensors`；音频 VAE：FP32。
 - Qwen3VL 文本编码器：NVFP4 AWQ。**Pika H3 Flex LoRA 仍为 BF16**，并非 INT8；使用官方对应的 FL2VA、Ref2VA 适配器。
 - 三套 UI 工作流：T2V、FL2VA、Ref2VA；三者使用 INT8 基础权重。
-- 使用项目公共模型 Volume，首次部署前需下载缺失的 INT8 权重。无须重复下载已有的 BF16 LoRA、音频 VAE 或编码器。
+## 地域及存储约束
 
-## Linux 部署（亚太大区域）
-
-```bash
-git pull
-export WORKFLOW=010-minimax-h3-b200plus-suite
-export MODAL_GPU="RTX-PRO-6000"
-export MODAL_REGION=ap
-uv run modal run download-models.py
-uv run modal deploy comfyui.py
-```
-
-如果 INT8 权重已经存在于共享 Volume，可跳过下载命令。Windows 使用对应的 `$env:WORKFLOW`、`$env:MODAL_GPU`、`$env:MODAL_REGION` 环境变量即可。
+这套目录保留历史工作流，不再把旧的亚太宽区域 + 共享 Volume 命令作为默认部署建议。[MiniMax H3 许可](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) 对模型及输出的使用、存放与展示有地域约束；Modal 的 [默认持久存储](https://modal.com/docs/guide/data-residency) 位于美国，宽泛的 `ap` 也可能涵盖韩国。必须先确认所需使用权限、实际计算地点和输出目的地。独立许可覆盖之外，不要运行旧共享 Volume 部署。参考 [受限区域的 H3 + WorldMirror 实验](../custom-h3-orbit-worldmirror/SOURCE.md)，这不是原 Pika H3 套件的同功能、已生产验收替代。
 
 三个 UI 工作流位于 `001-minimax-h3-fl2va-int8/` 与 `002-minimax-h3-ref2va-int8/` 下。
 

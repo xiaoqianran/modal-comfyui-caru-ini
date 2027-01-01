@@ -4,6 +4,12 @@
 
 This project builds on [caru-ini/modal-comfyui](https://github.com/caru-ini/modal-comfyui). Thanks to **caru-ini** for the original open-source Modal + ComfyUI implementation. This fork adds workflow-oriented deployment and asset management while preserving the upstream foundation.
 
+## Modal 计算区域
+
+普通、许可及数据位置均允许的工作流默认全球自动调度，不固定日本、亚洲或美国，无需设置地域。可选 `MODAL_COMPUTE_REGION=auto`（等同未设置）、`MODAL_COMPUTE_REGION=us-east` 或逗号分隔的具体区域列表；本地旧 `MODAL_REGION` 显式配置仍兼容。远程 `MODAL_REGION` 是 Modal 实际运行位置，仅作日志，不是配置；不改变 routing_region。
+
+H3 → WorldMirror → fVDB 的共享 Sandbox 则有地域许可与数据存放方面的限制，不能全地域执行或将权重与输出放进默认美国持久化 Volume。该实验入口默认在明确允许的候选池调度，校验实际区域后才处理受许可约束的内容。详见 [H3/WorldMirror 实验配置](workflows/custom-h3-orbit-worldmirror/SOURCE.md)。普通 fVDB CPU 导入测试没有此限制；读取旧受限模型权重 / 输出的固定基准仍保留其验证过的合规区域。
+
 ## 本 Fork 新增功能
 
 - **多工作流配置**：每个 `workflows/<name>/` 使用 API Workflow JSON、`models.json`、`plugins.json`；工作流独立 Modal App。

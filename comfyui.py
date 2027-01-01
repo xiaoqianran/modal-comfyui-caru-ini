@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import modal
 
-from runtime_policy import resolve_policy, log_event, wait_for_server, stop_process
+from runtime_policy import resolve_policy, resolve_compute_regions, log_event, wait_for_server, stop_process
 from storage.delivery import DEFAULT_VOLUME, token, build_receipt, publish_receipt, receipt_key, validate_receipt
 
 # Modal 镜像构建与应用声明顺序（必须保持）：
@@ -72,7 +72,7 @@ _deploy_model_preflight()
 COMFY_MODELS_ROOT = Path("/root/comfy/ComfyUI/models")
 
 GPU_TYPE = os.getenv("MODAL_GPU") or model_config.get("gpu", "L40S")
-MODAL_REGIONS = [region.strip() for region in os.getenv("MODAL_REGION", "").split(",") if region.strip()] or None
+MODAL_REGIONS = resolve_compute_regions(local=modal.is_local())
 # 根据最终 GPU 配置（包含 MODAL_GPU 覆盖）自动决定高显存模式。
 IS_BLACKWELL = GPU_TYPE.strip().upper() in {"B200", "B200+", "B300"}
 HIGH_VRAM_GPUS = {"H200", "B200", "B200+", "B300", "RTX-PRO-6000", "RTX PRO 6000", "RTX PRO 6000 BLACKWELL"}
@@ -459,7 +459,7 @@ image = image.uv_pip_install("boto3", "imageio-ffmpeg").add_local_file(
 ).add_local_file(
     root_dir / "storage" / "output_formats.py", "/root/storage/output_formats.py", copy=True
 ).env({"WORKFLOW": WORKFLOW, "MODEL_VOLUME_NAME": MODEL_VOLUME_NAME,
-       "MODAL_GPU": GPU_TYPE, "MODAL_REGION": ",".join(MODAL_REGIONS or []),
+       "MODAL_GPU": GPU_TYPE, "MODAL_COMPUTE_REGION": ",".join(MODAL_REGIONS or []),
        "COMFYUI_RUNTIME_PROFILE": POLICY.profile,
        "COMFYUI_SNAPSHOT_MODE": POLICY.snapshot,
        "COMFYUI_SCALEDOWN_SECONDS": str(POLICY.scaledown_window),
