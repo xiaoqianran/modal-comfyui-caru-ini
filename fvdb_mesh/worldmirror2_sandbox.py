@@ -63,6 +63,8 @@ def run(mode, inputs=None, output=None, confirmed=False):
         region=process.stdout.read().strip()
         if process.wait() or region not in ("jp","ap-northeast"):
             raise RuntimeError("unexpected compute placement; refuse processing")
+        if sb.exec("mkdir", "-p", REMOTE + "/fvdb_mesh", REMOTE + "/views").wait():
+            raise RuntimeError("cannot create scratch directories")
         for file,dest in ((REPO/"scripts/world_orbit.py","world_orbit.py"),
                           (REPO/"fvdb_mesh/worldmirror2_sandbox_worker.py","worker.py"),
                           *((REPO/"fvdb_mesh"/name,"fvdb_mesh/"+name) for name in ("__init__.py","prepare.py","benchmark.py","direct.py"))):
@@ -85,6 +87,7 @@ def run(mode, inputs=None, output=None, confirmed=False):
                 if path.is_absolute() or ".." in path.parts or expected["bytes"]>5*1024**3:
                     raise ValueError("invalid artifact")
                 dest=output/path
+                dest.parent.mkdir(parents=True, exist_ok=True)
                 sb.filesystem.copy_to_local(REMOTE+"/"+name,dest)
                 if dest.stat().st_size!=expected["bytes"] or digest(dest)!=expected["sha256"]:
                     raise ValueError("output SHA mismatch")

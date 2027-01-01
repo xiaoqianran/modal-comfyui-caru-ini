@@ -29,3 +29,10 @@ Code-only gate: python scripts/world_orbit_sandbox.py preflight. No H3 weights, 
 python scripts/world_orbit_sandbox.py accept --profile orbit --reference OWNED_768.png --output NEW_OUTPUT --confirm-licensed-jp-and-china-local
 ```
 The second candidate uses --profile camera-motion, independently approved. Local Python requires Modal SDK 1.7.1+ and Pillow. The one-card scratch limit is 1500 seconds; GPU alone upper bound ~$2.47 at $3.39/hr x 1.75 narrow-region premium. With 4 CPU cores and RAM up to 64GiB the indicative upper compute charge is ~$2.98, excluding transfer and build time. No retries, no B200 fallback; GPU direct download adds time because no US-backed model volume is used. GPU timeout is not a promised completion time. Every downloaded artifact is pinned and fully hashed before model use; outputs are hash-verified via direct SDK file copy and sandbox terminated in finally. No output to Git or HF.
+
+## Combined CLI (from repository root, Python 3.11+, Pillow, Modal 1.7.1+)
+
+- Offline graph check: `python -m scripts.image_to_world plan`.
+- Remote CPU checks (billable): `python -m scripts.image_to_world preflight`.
+- After authorization, two sequential paid JP sandboxes (1500s then 600s maximum GPU runtime respectively): `python -m scripts.image_to_world accept --reference OWNED_768.png --output NEW_RUN --confirm-licensed-jp-and-china-local`. Optional alternative: `--profile camera-motion`.
+- Inspect NEW_RUN/h3/orbit.mp4 and NEW_RUN/world/mesh.ply plus report.json. For manual visual review before reconstruction use the separate H3 command above. Retry reconstruction alone with `python -m fvdb_mesh.worldmirror2_sandbox accept --inputs NEW_RUN/h3 --output NEW_RUN/retry --confirm-licensed-jp-and-china-local`. Keep output outside Git.

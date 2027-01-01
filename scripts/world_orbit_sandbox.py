@@ -8,7 +8,10 @@ import hashlib
 import json
 from pathlib import Path
 
-from world_orbit import profile_files
+if __package__:
+    from .world_orbit import profile_files
+else:
+    from world_orbit import profile_files
 
 COMFY_REV = "908b255d84823bcd8449ce149bdd1ef3706a6490"
 APP = "world-orbit-jp-sandbox-1231"
@@ -56,6 +59,8 @@ def run(mode, output=None, reference=None, confirmed=False, profile="orbit"):
         if process.wait() or region not in ("jp","ap-northeast"):
             raise RuntimeError("unexpected actual location; no model access")
         print("PLACEMENT",region,flush=True)
+        if sb.exec("mkdir", "-p", REMOTE + "/input").wait():
+            raise RuntimeError("cannot create scratch directories")
         for src, dest in ((SCRIPTS/"world_orbit_sandbox_worker.py","worker.py"),
                           (SCRIPTS/"world_orbit.py","world_orbit.py")):
             sb.filesystem.copy_from_local(src,REMOTE+"/"+dest)
@@ -76,6 +81,7 @@ def run(mode, output=None, reference=None, confirmed=False, profile="orbit"):
                 if path.is_absolute() or ".." in path.parts or expected["size"]>5*1024**3:
                     raise ValueError("invalid artifact declaration")
                 local=output/path
+                local.parent.mkdir(parents=True, exist_ok=True)
                 sb.filesystem.copy_to_local(REMOTE+"/"+name,local)
                 with local.open("rb") as f:
                     if local.stat().st_size!=expected["size"] or hashlib.file_digest(f,"sha256").hexdigest()!=expected["sha256"]:
