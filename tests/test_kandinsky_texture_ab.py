@@ -1,8 +1,8 @@
 """CPU-only contract for immutable VAE/DiT replay; no model weights or Modal."""
 from types import SimpleNamespace
-import numpy as np
 import pytest
-import torch
+np = pytest.importorskip("numpy")
+torch = pytest.importorskip("torch")
 
 from kandinsky3d_lane import texture_ab as ab
 
