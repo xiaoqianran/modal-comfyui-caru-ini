@@ -1,4 +1,4 @@
-"""Code-only CPU gate and one explicitly approved, strictly JP H3 acceptance.
+"""Code-only CPU gate and one explicitly approved, region-scoped H3 acceptance.
 
 No Modal Volume, snapshot, mount, H3 bytes in Image, public server, or large Function payload.
 """
@@ -10,11 +10,13 @@ from pathlib import Path
 
 if __package__:
     from .world_orbit import profile_files
+    from .world_region_policy import placement_options, require_region
 else:
     from world_orbit import profile_files
+    from world_region_policy import placement_options, require_region
 
 COMFY_REV = "908b255d84823bcd8449ce149bdd1ef3706a6490"
-APP = "world-orbit-jp-sandbox-1231"
+APP = "world-orbit-regional-sandbox"
 TORCH = "https://download.pytorch.org/whl/cu130/torch-2.14.1%2Bcu130-cp311-cp311-manylinux_2_28_x86_64.whl#sha256=9023b6a538714e370fe9e027fc20c5c600bbe3759b79d9a1a6f07e73c40db8d0"
 VISION = "https://download.pytorch.org/whl/cu130/torchvision-0.29.1%2Bcu130-cp311-cp311-manylinux_2_28_x86_64.whl#sha256=b4d79217f8ea6758a458e3eed666abaf256e277bbce1deabdd4ca7e69cf749f6"
 SCRIPTS = Path(__file__).resolve().parent
@@ -40,7 +42,7 @@ def run(mode, output=None, reference=None, confirmed=False, profile="orbit", *, 
     import modal
     gpu = mode == "accept"
     if gpu and (not confirmed or not output or not reference):
-        raise ValueError("accept requires confirmed licensed JP use, physically China local output, input and output")
+        raise ValueError("accept requires confirmed licensed use, authorized local output, input and output")
     if gpu:
         output = Path(output)
         if output.exists():
@@ -54,19 +56,21 @@ def run(mode, output=None, reference=None, confirmed=False, profile="orbit", *, 
     if sb is None:
         app = modal.App.lookup(APP, create_if_missing=True)
         with modal.enable_output():
-            sb = modal.Sandbox.create("sleep",str(timeout),app=app, region="jp", image=image(),
+            sb = modal.Sandbox.create("sleep",str(timeout),app=app, **placement_options(), image=image(),
                                    cpu=4 if gpu else 2, memory=(16384,65536) if gpu else 8192,
                                    gpu="RTX-PRO-6000" if gpu else None, timeout=timeout)
     try:
         process = sb.exec("printenv","MODAL_REGION")
         region = process.stdout.read().strip()
-        if process.wait() or region not in ("jp","ap-northeast"):
-            raise RuntimeError("unexpected actual location; no model access")
+        if process.wait():
+            raise RuntimeError("cannot determine placement")
+        require_region(region)
         print("PLACEMENT",region,flush=True)
         if sb.exec("mkdir", "-p", REMOTE + "/input").wait():
             raise RuntimeError("cannot create scratch directories")
         for src, dest in ((SCRIPTS/"world_orbit_sandbox_worker.py","worker.py"),
-                          (SCRIPTS/"world_orbit.py","world_orbit.py")):
+                          (SCRIPTS/"world_orbit.py","world_orbit.py"),
+                          (SCRIPTS/"world_region_policy.py","world_region_policy.py")):
             sb.filesystem.copy_from_local(src,REMOTE+"/"+dest)
         graph, models = profile_files(profile)
         sb.filesystem.write_text(json.dumps(graph),REMOTE+"/graph.json")
@@ -103,14 +107,14 @@ def main():
     p.add_argument("--profile",choices=("orbit","camera-motion"),default="orbit")
     p.add_argument("--reference", type=Path)
     p.add_argument("--output", type=Path)
-    p.add_argument("--confirm-licensed-jp-and-china-local",action="store_true")
+    p.add_argument("--confirm-licensed-use-and-local-storage","--confirm-licensed-jp-and-china-local",dest="confirmed",action="store_true")
     args=p.parse_args()
     if args.mode=="accept":
         # Separate short CPU container gate precedes any GPU allocation.
-        if not args.confirm_licensed_jp_and_china_local:
+        if not args.confirmed:
             p.error("accept requires explicit license, placement and local storage authorization")
         run("preflight",profile=args.profile)
-    run(args.mode,args.output,args.reference,args.confirm_licensed_jp_and_china_local, profile=args.profile)
+    run(args.mode,args.output,args.reference,args.confirmed, profile=args.profile)
 
 
 if __name__=="__main__":

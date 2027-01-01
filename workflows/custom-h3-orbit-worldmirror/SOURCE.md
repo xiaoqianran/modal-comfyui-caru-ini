@@ -36,3 +36,29 @@ The second candidate uses --profile camera-motion, independently approved. Local
 - Remote CPU checks (billable): `python -m scripts.image_to_world preflight`.
 - After authorization, one paid JP RTX PRO 6000 sandbox (2100s total limit). H3 exits before WM2 starts. Both share the CPU-tested image and GPU. Run: `python -m scripts.image_to_world accept --reference OWNED_768.png --output NEW_RUN --confirm-licensed-jp-and-china-local`. Optional alternative: `--profile camera-motion`.
 - Inspect NEW_RUN/h3/orbit.mp4 and NEW_RUN/world/mesh.ply plus report.json. For manual visual review before reconstruction use the separate H3 command above. Retry reconstruction alone with `python -m fvdb_mesh.worldmirror2_sandbox accept --inputs NEW_RUN/h3 --output NEW_RUN/retry --confirm-licensed-jp-and-china-local`. Keep output outside Git.
+
+## 2027-01-01: wider licensed placement and service direction
+
+The preceding JP-only measurements are historical. The combined and standalone
+scratch controllers now default to the intersection of the two current
+community license territories, using explicit Modal region selectors from
+scripts/world_region_policy.py. WORLD_REGIONS can narrow the list, never expand
+it into an excluded territory. The host and both workers validate the actual
+region before transmitting or loading model data. Broad ap, unrestricted global
+placement, US, EU, UK and KR are not enabled with the currently pinned licenses.
+Direct Sandbox filesystem transport and private local output remain in place.
+No weights in Modal Volumes or snapshots. The previous confirmation flag is
+accepted for CLI compatibility; prefer --confirm-licensed-use-and-local-storage.
+The user is responsible for authorized local use and storage.
+
+For a persistent production service, prefer Modal Class with request-driven
+startup, model lifecycle in enter(), and automatic scaledown. Use an authorized
+regional object store for larger payloads/model caches, pass only references
+through RPC, and validate compute placement before loading weights. Ordinary US
+Volume storage or large RPC payloads require a separate license/residency review.
+The current one-GPU Sandbox is an acceptance path, not a persistent endpoint.
+
+Sources: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE ,
+https://huggingface.co/tencent/HY-World-2.0/blob/main/License.txt ,
+https://modal.com/docs/guide/region-selection ,
+https://modal.com/docs/guide/data-residency .

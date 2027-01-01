@@ -1,4 +1,4 @@
-"""Runs inside a strictly JP-pinned scratch Sandbox; no persisted cloud model/output storage."""
+"""Runs inside a region-scoped scratch Sandbox; no persisted cloud model/output storage."""
 from __future__ import annotations
 
 import argparse
@@ -18,10 +18,11 @@ PORT = 8188
 
 
 def require_location():
-    # This worker is called exclusively from a Sandbox created with region="jp".
-    # AWS Tokyo is reported as ap-northeast by the Modal runtime.
-    if os.environ.get("MODAL_REGION") not in ("jp", "ap-northeast"):
-        raise RuntimeError("refusing work without the JP placement gate")
+    if __package__:
+        from .world_region_policy import require_region
+    else:
+        from world_region_policy import require_region
+    require_region(os.environ.get("MODAL_REGION"))
 
 
 def api(path, data=None):

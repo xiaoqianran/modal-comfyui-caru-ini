@@ -1,4 +1,4 @@
-"""JP scratch worker for WM2 -> existing direct fVDB fusion. No 3DGS training."""
+"""Regional scratch worker for WM2 -> existing direct fVDB fusion. No 3DGS training."""
 from __future__ import annotations
 import contextlib
 import gc
@@ -48,8 +48,11 @@ def verified_weights():
 
 
 def main(mode):
-    if os.environ.get("MODAL_REGION") not in ("jp","ap-northeast"):
-        raise RuntimeError("unexpected placement; no media read")
+    if __package__:
+        from scripts.world_region_policy import require_region
+    else:
+        from world_region_policy import require_region
+    require_region(os.environ.get("MODAL_REGION"))
     ROOT.mkdir(exist_ok=True)
     import torch, fvdb
     from fvdb_mesh.prepare import prepare,digest

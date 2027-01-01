@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from scripts import world_orbit_sandbox as h3
+from scripts.world_region_policy import placement_options, selected_regions
 from fvdb_mesh import worldmirror2_sandbox as mirror
 
 
@@ -16,11 +17,11 @@ def shared_runtime(gpu):
     with modal.enable_output():
         sb = modal.Sandbox.create(
             "sleep", str(limit), app=app, image=h3.image(mirror.image()),
-            region="jp", gpu="RTX-PRO-6000" if gpu else None,
+            **placement_options(), gpu="RTX-PRO-6000" if gpu else None,
             cpu=4, memory=(16384, 65536), timeout=limit,
         )
     try:
-        print("SANDBOX", sb.object_id, flush=True)
+        print("SANDBOX", sb.object_id, "REGIONS", selected_regions(), flush=True)
         yield sb
     finally:
         sb.terminate()
@@ -33,14 +34,15 @@ def main(argv=None):
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--profile", choices=("orbit", "camera-motion"), default="orbit")
-    parser.add_argument("--confirm-licensed-jp-and-china-local", action="store_true")
+    parser.add_argument("--confirm-licensed-use-and-local-storage", "--confirm-licensed-jp-and-china-local", dest="confirmed", action="store_true")
     args = parser.parse_args(argv)
     h3.profile_files(args.profile)
     if args.mode == "plan":
+        print("Regions:", selected_regions())
         print(f"{args.profile} -> 16 PNG views -> WorldMirror 2.0 -> fVDB mesh.ply")
         return
     if args.mode == "accept":
-        if not (args.confirm_licensed_jp_and_china_local and args.reference and args.output):
+        if not (args.confirmed and args.reference and args.output):
             parser.error("accept requires license/placement confirmation, reference and new output")
         if args.output.exists():
             parser.error("output must be new")
