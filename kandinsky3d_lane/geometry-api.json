@@ -1,0 +1,46 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "reference-rgba.png"
+    }
+  },
+  "2": {
+    "class_type": "LoadKandinsky3D",
+    "inputs": {
+      "model": "/data/kandinsky3d/weights/geo/a01e741b3367179a23bef6a338518fc059aca212",
+      "dino": "/data/kandinsky3d/weights/dino/c807c9eeea853df70aec4069e6f56b28ddc82acc"
+    }
+  },
+  "3": {
+    "class_type": "GenerateKandinsky3DMesh",
+    "inputs": {
+      "pipeline": [
+        "2",
+        0
+      ],
+      "image": [
+        "1",
+        0
+      ],
+      "mask": [
+        "1",
+        1
+      ],
+      "seed": 42,
+      "coarse_steps": 0,
+      "detail_steps": 0,
+      "target_faces": 0
+    }
+  },
+  "4": {
+    "class_type": "SaveKandinsky3DMesh",
+    "inputs": {
+      "mesh": [
+        "3",
+        0
+      ],
+      "filename_prefix": "3d/Kandinsky3D"
+    }
+  }
+}
