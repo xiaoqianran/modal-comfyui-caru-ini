@@ -36,3 +36,9 @@ The second candidate uses --profile camera-motion, independently approved. Local
 - Remote CPU checks (billable): `python -m scripts.image_to_world preflight`.
 - After authorization, one paid JP RTX PRO 6000 sandbox (2100s total limit). H3 exits before WM2 starts. Both share the CPU-tested image and GPU. Run: `python -m scripts.image_to_world accept --reference OWNED_768.png --output NEW_RUN --confirm-licensed-jp-and-china-local`. Optional alternative: `--profile camera-motion`.
 - Inspect NEW_RUN/h3/orbit.mp4 and NEW_RUN/world/mesh.ply plus report.json. For manual visual review before reconstruction use the separate H3 command above. Retry reconstruction alone with `python -m fvdb_mesh.worldmirror2_sandbox accept --inputs NEW_RUN/h3 --output NEW_RUN/retry --confirm-licensed-jp-and-china-local`. Keep output outside Git.
+
+## 2027-01-01：合规候选池（本地代码验证，未新跑云容器）
+
+普通工作流与此实验的调度策略分开。H3 + WorldMirror 共享 Sandbox 默认提交 Modal region 列表 `jp,ap-southeast,ap-south,au,in,ca`，在明确允许的候选池自动选择，不是全球无限制。用户必须确认自己的许可、真实物理地点和本地中国存储。可使用 `--world-regions jp` 或 `WORLD_COMPUTE_REGIONS=jp` 缩小候选；不接受 `ap`、`auto`、`global` 或被排除的地域。CPU、GPU controller 和 worker 进入工作前均核验实际容器位置；只有明确要求 jp 的请求且 AWS 返回已实测的 `ap-northeast` 别名才通过此别名门禁，其他模糊返回（包括 `ap`）终止执行，不能自动放宽。候选列表支持与严格区域语义见 [Modal 官方 region selection](https://modal.com/docs/guide/region-selection) 与 [data residency](https://modal.com/docs/guide/data-residency)。只有历史 JP CPU 传输/导入实测成功，其他区域可用性及 GPU 调度未验证。
+
+`python -m scripts.image_to_world plan` 是不产生云资源的本地检查。下一次已授权验收使用 `accept --reference OWNED_768.png --output NEW_OUTPUT --confirm-licensed-regions-and-china-local`；旧参数 `--confirm-licensed-jp-and-china-local` 仅兼容 JP，不能扩大已有确认范围。共享 Sandbox 同一张 PRO6000 依次执行原生 H3 与 WM2，再复用 fVDB，仍不使用美国持久化模型/输出 Volume，不调用原有公网服务，也不创建 Snapshot。

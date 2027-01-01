@@ -1,4 +1,4 @@
-"""Code-only CPU gate and one explicitly approved, strictly JP H3 acceptance.
+"""Code-only CPU gate and one explicitly approved, region-scoped H3 acceptance.
 
 No Modal Volume, snapshot, mount, H3 bytes in Image, public server, or large Function payload.
 """
@@ -10,8 +10,10 @@ from pathlib import Path
 
 if __package__:
     from .world_orbit import profile_files
+    from .world_regions import world_regions, modal_region, check_sandbox, worker_environment, add_cli_args, cli_regions, confirmed as region_confirmed
 else:
     from world_orbit import profile_files
+    from world_regions import world_regions, modal_region, check_sandbox, worker_environment, add_cli_args, cli_regions, confirmed as region_confirmed
 
 COMFY_REV = "908b255d84823bcd8449ce149bdd1ef3706a6490"
 APP = "world-orbit-jp-sandbox-1231"
@@ -36,11 +38,12 @@ def image(base=None):
                           "python -c 'import torch; assert torch.__version__ == \"2.14.1+cu130\"'"))
 
 
-def run(mode, output=None, reference=None, confirmed=False, profile="orbit", *, sandbox=None):
+def run(mode, output=None, reference=None, confirmed=False, profile="orbit", *, sandbox=None, regions=None):
     import modal
+    regions = world_regions(regions)
     gpu = mode == "accept"
     if gpu and (not confirmed or not output or not reference):
-        raise ValueError("accept requires confirmed licensed JP use, physically China local output, input and output")
+        raise ValueError("accept requires confirmed licensed region use, physically China local output, input and output")
     if gpu:
         output = Path(output)
         if output.exists():
@@ -54,18 +57,16 @@ def run(mode, output=None, reference=None, confirmed=False, profile="orbit", *, 
     if sb is None:
         app = modal.App.lookup(APP, create_if_missing=True)
         with modal.enable_output():
-            sb = modal.Sandbox.create("sleep",str(timeout),app=app, region="jp", image=image(),
+            sb = modal.Sandbox.create("sleep",str(timeout),app=app, region=modal_region(regions), image=image(),
                                    cpu=4 if gpu else 2, memory=(16384,65536) if gpu else 8192,
                                    gpu="RTX-PRO-6000" if gpu else None, timeout=timeout)
     try:
-        process = sb.exec("printenv","MODAL_REGION")
-        region = process.stdout.read().strip()
-        if process.wait() or region not in ("jp","ap-northeast"):
-            raise RuntimeError("unexpected actual location; no model access")
+        region = check_sandbox(sb, regions)
         print("PLACEMENT",region,flush=True)
         if sb.exec("mkdir", "-p", REMOTE + "/input").wait():
             raise RuntimeError("cannot create scratch directories")
         for src, dest in ((SCRIPTS/"world_orbit_sandbox_worker.py","worker.py"),
+                          (SCRIPTS/"world_regions.py","world_regions.py"),
                           (SCRIPTS/"world_orbit.py","world_orbit.py")):
             sb.filesystem.copy_from_local(src,REMOTE+"/"+dest)
         graph, models = profile_files(profile)
@@ -74,7 +75,7 @@ def run(mode, output=None, reference=None, confirmed=False, profile="orbit", *, 
         if gpu:
             sb.filesystem.copy_from_local(reference,REMOTE+"/input/reference.png")
         p=sb.exec("python",REMOTE+"/worker.py","generate" if gpu else "preflight",
-                  timeout=timeout-20)
+                  timeout=timeout-20, env=worker_environment(regions))
         for line in p.stdout: print(line,end="",flush=True)
         if p.wait(): raise RuntimeError("scratch native worker failed: " + p.stderr.read()[-1800:])
         if gpu:
@@ -103,14 +104,16 @@ def main():
     p.add_argument("--profile",choices=("orbit","camera-motion"),default="orbit")
     p.add_argument("--reference", type=Path)
     p.add_argument("--output", type=Path)
-    p.add_argument("--confirm-licensed-jp-and-china-local",action="store_true")
+    add_cli_args(p)
     args=p.parse_args()
+    regions = cli_regions(args)
+    confirmed = region_confirmed(args, regions)
     if args.mode=="accept":
         # Separate short CPU container gate precedes any GPU allocation.
-        if not args.confirm_licensed_jp_and_china_local:
+        if not confirmed:
             p.error("accept requires explicit license, placement and local storage authorization")
-        run("preflight",profile=args.profile)
-    run(args.mode,args.output,args.reference,args.confirm_licensed_jp_and_china_local, profile=args.profile)
+        run("preflight",profile=args.profile,regions=regions)
+    run(args.mode,args.output,args.reference,confirmed, profile=args.profile,regions=regions)
 
 
 if __name__=="__main__":

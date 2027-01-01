@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import hashlib
 from .wheels import torch_url as TORCH, vision_url as VISION, core_url as CORE
+from scripts.world_regions import world_regions, modal_region, check_sandbox, worker_environment, add_cli_args, cli_regions, confirmed as region_confirmed
 
 def digest(path):
     with Path(path).open("rb") as f:
@@ -36,8 +37,9 @@ def image():
         .uv_pip_install("requests",uv_version="0.14.0"))
 
 
-def run(mode, inputs=None, output=None, confirmed=False, *, sandbox=None):
+def run(mode, inputs=None, output=None, confirmed=False, *, sandbox=None, regions=None):
     import modal
+    regions=world_regions(regions)
     gpu=mode=="accept"
     if gpu:
         if not confirmed or not inputs or not output:
@@ -57,17 +59,15 @@ def run(mode, inputs=None, output=None, confirmed=False, *, sandbox=None):
     if sb is None:
         app=modal.App.lookup("worldmirror-fvdb-jp-scratch-1231",create_if_missing=True)
         with modal.enable_output():
-            sb=modal.Sandbox.create("sleep",str(limit),app=app,image=image(),region="jp",
+            sb=modal.Sandbox.create("sleep",str(limit),app=app,image=image(),region=modal_region(regions),
                  gpu="RTX-PRO-6000" if gpu else None, cpu=4 if gpu else 2,
                  memory=(8192,32768) if gpu else 4096,timeout=limit)
     try:
-        process=sb.exec("printenv","MODAL_REGION")
-        region=process.stdout.read().strip()
-        if process.wait() or region not in ("jp","ap-northeast"):
-            raise RuntimeError("unexpected compute placement; refuse processing")
+        check_sandbox(sb, regions)
         if sb.exec("mkdir", "-p", REMOTE + "/fvdb_mesh", REMOTE + "/views").wait():
             raise RuntimeError("cannot create scratch directories")
         for file,dest in ((REPO/"scripts/world_orbit.py","world_orbit.py"),
+                          (REPO/"scripts/world_regions.py","world_regions.py"),
                           (REPO/"fvdb_mesh/worldmirror2_sandbox_worker.py","worker.py"),
                           *((REPO/"fvdb_mesh"/name,"fvdb_mesh/"+name) for name in ("__init__.py","prepare.py","benchmark.py","direct.py"))):
             sb.filesystem.copy_from_local(file,REMOTE+"/"+dest)
@@ -75,7 +75,7 @@ def run(mode, inputs=None, output=None, confirmed=False, *, sandbox=None):
             sb.filesystem.copy_from_local(inputs/"receipt.json",REMOTE+"/image-receipt.json")
             for name in names:
                 sb.filesystem.copy_from_local(inputs/"views"/name,REMOTE+"/views/"+name)
-        process=sb.exec("python",REMOTE+"/worker.py","run" if gpu else "preflight",timeout=limit-20)
+        process=sb.exec("python",REMOTE+"/worker.py","run" if gpu else "preflight",timeout=limit-20,env=worker_environment(regions))
         for line in process.stdout: print(line,end="",flush=True)
         if process.wait():
             print(process.stderr.read()[-1800:],flush=True)
@@ -104,13 +104,15 @@ def main():
     p.add_argument("mode",choices=("preflight","accept"))
     p.add_argument("--inputs",type=Path)
     p.add_argument("--output",type=Path)
-    p.add_argument("--confirm-licensed-jp-and-china-local",action="store_true")
+    add_cli_args(p)
     args=p.parse_args()
+    regions=cli_regions(args)
+    confirmed=region_confirmed(args, regions)
     if args.mode=="accept":
-        if not args.confirm_licensed_jp_and_china_local or not args.inputs or not args.output:
+        if not confirmed or not args.inputs or not args.output:
             p.error("accept requires explicit licensed use/local region, verified H3 inputs, and output")
-        run("preflight")
-    run(args.mode,args.inputs,args.output,args.confirm_licensed_jp_and_china_local)
+        run("preflight",regions=regions)
+    run(args.mode,args.inputs,args.output,confirmed,regions=regions)
 
 
 if __name__=="__main__":

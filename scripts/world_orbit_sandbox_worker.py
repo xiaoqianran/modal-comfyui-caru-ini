@@ -1,4 +1,4 @@
-"""Runs inside a strictly JP-pinned scratch Sandbox; no persisted cloud model/output storage."""
+"""Runs inside a explicitly region-pinned scratch Sandbox; no persisted cloud model/output storage."""
 from __future__ import annotations
 
 import argparse
@@ -11,6 +11,10 @@ import subprocess
 import sys
 import time
 import urllib.request
+if __package__:
+    from .world_regions import check_worker
+else:
+    from world_regions import check_worker
 
 COMFY = Path("/opt/ComfyUI")
 ROOT = Path("/tmp/world-orbit")
@@ -18,10 +22,7 @@ PORT = 8188
 
 
 def require_location():
-    # This worker is called exclusively from a Sandbox created with region="jp".
-    # AWS Tokyo is reported as ap-northeast by the Modal runtime.
-    if os.environ.get("MODAL_REGION") not in ("jp", "ap-northeast"):
-        raise RuntimeError("refusing work without the JP placement gate")
+    check_worker()
 
 
 def api(path, data=None):

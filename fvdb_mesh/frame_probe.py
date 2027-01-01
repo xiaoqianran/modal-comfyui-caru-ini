@@ -29,7 +29,7 @@ if modal.is_local():
         base = base.add_local_dir(checkout/package, "/opt/wm3/"+package, ignore=ignored)
 base = base.add_local_python_source("fvdb_mesh")
 
-@app.function(image=base, cpu=2,memory=4096,region="us",timeout=180,retries=0)
+@app.function(image=base, cpu=2,memory=4096,timeout=180,retries=0)
 def imports():
     import importlib.metadata as md
     import torch, torchvision, triton, fvdb

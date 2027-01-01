@@ -1,4 +1,4 @@
-"""JP scratch worker for WM2 -> existing direct fVDB fusion. No 3DGS training."""
+"""Regional scratch worker for WM2 -> existing direct fVDB fusion. No 3DGS training."""
 from __future__ import annotations
 import contextlib
 import gc
@@ -8,6 +8,10 @@ import os
 from pathlib import Path
 import sys
 import time
+if __package__:
+    from scripts.world_regions import check_worker
+else:
+    from world_regions import check_worker
 
 ROOT = Path("/tmp/world-mirror")
 SOURCE = Path("/opt/hyworld")
@@ -48,8 +52,7 @@ def verified_weights():
 
 
 def main(mode):
-    if os.environ.get("MODAL_REGION") not in ("jp","ap-northeast"):
-        raise RuntimeError("unexpected placement; no media read")
+    check_worker()
     ROOT.mkdir(exist_ok=True)
     import torch, fvdb
     from fvdb_mesh.prepare import prepare,digest
