@@ -113,3 +113,67 @@ means in both branches are a different experiment; never label it same latent.
 If CFG fails, isolate raw post-denoise latent with BF16 vs FP32 VAE decode on
 same GPU; if those match, try same exact conditioning and latent on PRO6000,
 with SDPA dispatch fingerprint and fixed attention backend if supported.
+
+## 2027-01-01 approved single-L40S CFG A/B result
+
+One separate user-approved bounded Modal invocation completed; no extra CPU
+cloud App, geometry inference, UV bake, weights download or GPU retry. Source
+commit `b67cb2a3d56925e10c3927326c38628dabf69624` passed 58 local CPU tests
+and exact actual input SHA gate before the single cloud call.
+
+- Profile yuqueaaa/main; app `ap-lGSwKsbK9f7khAmtHWzqjv`, call
+  `fc-01MB8WSCMF23XNPR7F76WC6FZ9`, run
+  `0efee0a045554d8d9d33bcba2bad7e23`; actual GPU NVIDIA L40S.
+  Precompiled base `im-6vVSZirFiPKa2VBTn8bOAq` reused via source-only child
+  `im-ArjjhPWpF6SG01VLqrGOlX`.
+- App created 23:09:35 UTC+8, owned container started 23:09:46, App stopped
+  23:11:30. Both exact App owned containers and account-wide containers
+  independently read back empty. No further work allocated. Compute wall
+  94.703s; capture verification 1.704s, load 21.217s, baseline DiT 35.366s,
+  candidate DiT 35.196s. NVML sampled max 25,413MiB (~24.82GiB), sampled
+  aggregate host cgroup usage peak 26,354,864,128 bytes (~24.54GiB),
+  torch peak allocated 24,583,702,016 and reserved 26,092,765,184 bytes.
+  GPU-only estimate at $0.000553/s for the <=104s observed container-to-App-stop
+  interval is ~$0.0575; CPU/RAM/build/storage/transfer and billing lag separate.
+- **Baseline exact**: Every float32 value in all six 512² raw predicted PBR
+  view arrays (all 5 channels including metallic/roughness) was identical to
+  the earlier dark L40S output. Independent PC2 CPU readback also verified
+  element-wise parity with the original actual prediction. This removes
+  replay noise/seed ambiguity for this experiment, not a cross-GPU inference
+  equivalence proof.
+- Only controlled setting changed from baseline to candidate: albedo CFG
+  2.5→4.0; common actual six VAE posteriors, initial noise, PBR start,
+  deterministic timesteps, attention backend/environment, geometry and camera
+  maps, material CFG=1.5.
+
+| visible metric (appearance, not physical truth) | original/CFG 2.5 | CFG 4.0 |
+|---|---:|---:|
+| reference front sRGB RGB MAE (104,559 pixels) | 0.3225010 | 0.2348199 |
+| gold-colored reference-region RGB MAE (27,338 pixels) | 0.5587963 | 0.3807056 |
+| front median sRGB luma | 0.1196781 | 0.1429680 |
+| aligned reference median sRGB luma | 0.4442259 | 0.4442259 |
+
+Front RGB MAE improved 27.2%, gold-region 31.9%; non-front five-view
+foreground brightness remains roughly .099. Stronger CFG responds to the
+conditioning but does **not** restore the actual color of the whole model.
+Raw candidate-minus-baseline MAE per all pixels, by [R,G,B,roughness,metallic],
+was [0.0110733,0.0097137,0.0123852,0.0008271,0.00004790]. Even fixed material
+CFG does not imply fixed material because the coupled DiT channels interact.
+CPU readback found final BF16 latent MAE 0.0631620 albedo / 0.00985887 material.
+This is a controlled evidence point, not a conclusive internal model defect
+classification or a general model-quality guarantee. CFG 4.0 remains opt-in;
+no production default is changed.
+
+Private captured files (both 33,030,320 bytes, including six five-channel
+raw view arrays and final BF16 32-channel latent):
+- baseline.safetensors SHA256 `3ba98d9c84060f7e5ebff9c91dabca2e323a05a435380d350d4c26922812fd95`
+- candidate.safetensors SHA256 `e29f566abae4a097bd604df102a77d4a85b642ab95b13e364e92e7f4a4fd094f`
+- result.json SHA256 `630a812d02a791d014ebbacacd95f686fa6d83bec7b60dc4013f6be55c054618`
+
+Both artifact hashes, tensor shape/dtype/finite data, and baseline prior
+element-wise parity were independently checked after readback. Private
+same-mesh raw-view comparison PNG (not relighting or baked mesh) SHA256
+`972246cddea0e86dce9cecf60dd06f23bafcc0f4a0942557abb360a2e1c9c83e`.
+No private raw assets are committed to Git. Preserve final latents for the
+next optional isolated decoder test: identical latent / BF16 vs FP32 VAE.
+No additional GPU allocation inferred from this result.
