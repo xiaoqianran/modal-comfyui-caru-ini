@@ -81,6 +81,32 @@ class MigrationTests(unittest.TestCase):
             self.assertFalse((root/"escaped").exists())
             self.assertEqual(list(local.iterdir()),[])
 
+    def test_direct_worker_rejects_missing_reference_before_work(self):
+        with patch.object(worker3d,"server") as server,patch.object(worker3d,"cache_path") as cache:
+            with self.assertRaises(TypeError):
+                worker3d.check()
+            with self.assertRaises(TypeError):
+                worker3d.run({})
+            for invalid in (None,b"", "historical/reference.png"):
+                with self.subTest(invalid=invalid):
+                    with self.assertRaisesRegex(ValueError,"Explicit nonempty RGBA"):
+                        worker3d.check(invalid)
+                    with self.assertRaisesRegex(ValueError,"Explicit nonempty RGBA"):
+                        worker3d.run({},invalid)
+            server.assert_not_called()
+            cache.assert_not_called()
+
+    def test_direct_worker_runs_image_validation_before_server(self):
+        from types import SimpleNamespace
+        fake=SimpleNamespace(check_image=lambda _: (_ for _ in ()).throw(ValueError("bad image")))
+        with patch.dict(sys.modules,{"wangp_runner":fake}),patch.object(worker3d,"server") as server,patch.object(worker3d,"cache_path") as cache:
+            with self.assertRaisesRegex(ValueError,"bad image"):
+                worker3d.check(b"invalid PNG")
+            with self.assertRaisesRegex(ValueError,"bad image"):
+                worker3d.run({},b"invalid PNG")
+            server.assert_not_called()
+            cache.assert_not_called()
+
     def test_stale_receipt_is_refused_before_work(self):
         from types import SimpleNamespace
         fake=SimpleNamespace(check_image=lambda _: "same")

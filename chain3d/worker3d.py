@@ -4,7 +4,6 @@ from pathlib import Path
 from contextlib import contextmanager
 
 BASE=Path("/opt/chain")
-REF=Path("/data/model-results/wangp-3d/market-resident-pid-gpu-1230/reference.png")
 URL="http://127.0.0.1:8188/api/"
 
 def request(endpoint, body=None):
@@ -40,11 +39,17 @@ def server(out, fingerprint):
         try: proc.wait(timeout=10)
         except subprocess.TimeoutExpired: proc.kill(); proc.wait()
 
-def check(data=None):
+def require_reference(data):
+    if not isinstance(data, bytes) or not data:
+        raise ValueError("Explicit nonempty RGBA PNG reference bytes required")
+
+def check(data):
+    require_reference(data)
     import wangp_runner as w
+    w.check_image(data)
     with server("/tmp",None):
         print("COMFY_NODES_OK",flush=True)
-    proof=w.preflight(REF.read_bytes() if data is None else data,"sprint3d","vecshape")
+    proof=w.preflight(data,"sprint3d","vecshape")
     return {**{k:proof[k] for k in ("status","input","fingerprint")},
             "source_sha":os.environ["CHAIN_SOURCE_SHA"],
             "comfy_source":os.environ["CHAIN_COMFY_SOURCE"]}
@@ -127,11 +132,12 @@ def save_cache(path):
     except Exception as exc:
         print("TRITON_SKIP",exc,flush=True)
 
-def run(proof, data=None, staged=False):
+def run(proof, data, staged=False):
+    require_reference(data)
     import wangp_runner as w
     global _proc, _identity
-    data=REF.read_bytes() if data is None else data
-    if (proof["status"]!="passed" or proof["input"]!=w.check_image(data)
+    reference=w.check_image(data)
+    if (proof["status"]!="passed" or proof["input"]!=reference
             or proof.get("source_sha")!=os.environ["CHAIN_SOURCE_SHA"]
             or proof.get("comfy_source")!=os.environ["CHAIN_COMFY_SOURCE"]):
         raise RuntimeError("CPU proof mismatch")
