@@ -1,0 +1,129 @@
+{
+  "source_repository": "xiaoqianran/modal-vllm-sglang",
+  "source_commit": "4c8193f1c553273ce40b43706abb58f280b9ba35",
+  "comfy_archive": "0ea51cc98c2a75fcaae3b90f5d943beecee42524",
+  "files": {
+    "build_pins.py": {
+      "sha256": "610547782fc19e7c2f71ab55c6cd2245967fd5daffa60913bef5f5f4f9a731f1",
+      "source_sha256": "f3586db41e37b522b21bb245c963423b8b3c898007129b1327c8bccc1f1634d6",
+      "source": "acceptance.py",
+      "adapted": true
+    },
+    "model.vecshape.candidate.json": {
+      "sha256": "ea8b827fc24968a558aa134f9507297f24c2e5660e01894d2222a0590cc6f365",
+      "source_sha256": "df53fff884d17abbfe53bb2d850185b9ec3f43faa541eb4cd5816da7a067184f",
+      "source": "model.vecshape.candidate.json",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "resident_3d.py": {
+      "sha256": "14014e8f8e42ca862bbe76fcb293881c3985affbd9f0190679149ebd2d75115b",
+      "source_sha256": "9b6830c7ed05c66f0976a7f2e6fe7804f81c383033145e147339410caec59ecb",
+      "source": "resident_3d.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "runtime/__init__.py": {
+      "sha256": "b53fed79a5f44de0e67bfc3e23a2c9c913797dabbc7144b17d70f7a987f99569",
+      "source_sha256": "a376f5cf6fed5915b22c06c67230e6e5a9d565b89c040edeb40f7bb6e8961162",
+      "source": "runtime/__init__.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "runtime/config/__init__.py": {
+      "sha256": "c501e60d73472f4db8f32bf05181fe39c65f1c9d3011256b11f360be9a41c12e",
+      "source_sha256": "bec8a8b40baa75f436066264d96bbc31241ff047d2ab831cee9d7628c1b4a585",
+      "source": "runtime/config/__init__.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "runtime/config/cache_inventory.py": {
+      "sha256": "61d47d27af672afeff228f98eae765638a3affdf33cd8beb6789aebbe5feb67f",
+      "source_sha256": "655e9a01c81e16cb7377b697381e5e13415ff323d59ecd05d194c858ac530e0d",
+      "source": "runtime/config/cache_inventory.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "runtime/config/cache_publication.py": {
+      "sha256": "60ca1320589c160582de382f4160ea51a28ae2e7aa03dbccea4e8dc088c9625d",
+      "source_sha256": "48f3de0781ea415c2ef5a1f574d3708678bc986f007442d16920cf7f2c1d5246",
+      "source": "runtime/config/cache_publication.py",
+      "adapted": true
+    },
+    "runtime/config/model_cache.py": {
+      "sha256": "fcbb19e4c1b843b7e4eac44155c5be358f53449ad9ba53861a542a14f636ccd3",
+      "source_sha256": "fad3c3ff6d3e21633fb73beb972dd2189fb2e583b5f251a6711293c9ba82e959",
+      "source": "runtime/config/model_cache.py",
+      "adapted": true
+    },
+    "runtime/config/storage.py": {
+      "sha256": "2e43feabe6d0f67d67f5919767faf8ecfd0388b15442759c4236585626e82d89",
+      "source_sha256": "1631b8831a368f583e7af73563f2f4a4870bbca5bde0286c8bb8acf124a91a59",
+      "source": "runtime/config/storage.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "runtime/tasks/__init__.py": {
+      "sha256": "c7fca87771c105865e830162d07f0f1d065f9c97d5bbeb0be0f43c73f0e8462d",
+      "source_sha256": "f64be38722660f406f47350878a78d88b5451262f2bd05f7b6824c7ade1e1078",
+      "source": "runtime/tasks/__init__.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "runtime/tasks/task_identity.py": {
+      "sha256": "bbd110390a43d17afb9a1e2555b6cd667622c0413abcead31d0e203fbea1155f",
+      "source_sha256": "0e4f0716a1424d36cac41522315f7602cd45fc607cf9d80dbd953722a5ad87a2",
+      "source": "runtime/tasks/task_identity.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "runtime/utils/__init__.py": {
+      "sha256": "9c7cae6199e03e670324733a0013318c8f73e636e2d9f2ae965304be983da16f",
+      "source_sha256": "7034f7e7e3540e4341e627a20a0631a058ce1083c70d5815ce722300390f95c1",
+      "source": "runtime/utils/__init__.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "runtime/utils/files.py": {
+      "sha256": "3395e3f637667b717867c513e0c361f3b2341d52b346fbed3fcc72c03cc7a348",
+      "source_sha256": "091a1d4bcf37faaa5dff68504e9a68731c89a48fda3c99fe5e96045201a877f0",
+      "source": "runtime/utils/files.py",
+      "adapted": true
+    },
+    "supra_speedups.py": {
+      "sha256": "12427621020459366b8586864711d05a17bb17d6df09d5455b7f2ad62c05eb2f",
+      "source_sha256": "8c41cf697303da08a8ebf295c9d4729999fd75f8336bbbfa22a8b0f1bfaf4b19",
+      "source": "supra_speedups.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "uv_atlas.py": {
+      "sha256": "1a73c7cef9474d9b073a6490ca1a4cd6d51594c9d1dca5483738ba3a2d6a4a2c",
+      "source_sha256": "821c0e531afbd341c754bfe14aee44624f05380f64680bd03c85f43a078489ad",
+      "source": "uv_atlas.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "vecshape_runner.py": {
+      "sha256": "73e77c0c6696e12b7d6dffcfd0859c95fc63e0f978872dd1ef47688f43d6e1f2",
+      "source_sha256": "6caead430d4dd18074c345a25ffd5e196fa704f7343a69abb4eba050aa700498",
+      "source": "vecshape_runner.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "wangp_runner.py": {
+      "sha256": "45bfa89e3c9449af18df8d25540ce656a8e4de48756aa08133e2fa066fe7f6f6",
+      "source_sha256": "092864640b1672be851bd014d11f4166c3a2ddb1a241fa7c479b8e1086145c62",
+      "source": "wangp_runner.py",
+      "adapted": false,
+      "normalized_eol": true
+    },
+    "weight-lock.vecshape.json": {
+      "sha256": "6a03434b54a6974101689bfa12336e22cc5c1003bb76a823359f046630cddd78",
+      "source_sha256": "e428b84856e916d4d56f2c4aea22c38f373318a000c68ab2d4d93b49855ef837",
+      "source": "weight-lock.vecshape.json",
+      "adapted": false,
+      "normalized_eol": true
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "1": {
+    "class_type": "CaruVecShape",
+    "inputs": {
+      "image": "reference.png"
+    }
+  },
+  "11": {
+    "class_type": "CaruInspect3D",
+    "inputs": {
+      "artifact": [
+        "1",
+        0
+      ]
+    }
+  },
+  "2": {
+    "class_type": "CaruDirect11",
+    "inputs": {
+      "shape": [
+        "1",
+        0
+      ]
+    }
+  },
+  "12": {
+    "class_type": "CaruInspect3D",
+    "inputs": {
+      "artifact": [
+        "2",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "CaruSupraTex",
+    "inputs": {
+      "mesh": [
+        "2",
+        0
+      ]
+    }
+  },
+  "13": {
+    "class_type": "CaruInspect3D",
+    "inputs": {
+      "artifact": [
+        "3",
+        0
+      ]
+    }
+  }
+}
