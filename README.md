@@ -43,6 +43,10 @@ Task Runner 将提交、history 轮询及产物下载分离为有界并行池；
 
 可在 workflow 的 models.json 中配置 runtime，或在部署环境设置 COMFYUI_RUNTIME_PROFILE=batch、COMFYUI_SNAPSHOT_MODE=gpu/off、COMFYUI_SCALEDOWN_SECONDS、COMFYUI_WARMUP_MODE。默认仍为原有交互式缩容（Idol 300 秒，其余 1800 秒），batch 默认 60 秒仅用于持续调度和经验证的工作负载。具体快照收益须按工作流实测。
 
+## 实验性 3D 推理（不自动部署）
+
+[Kandinsky3D Geometry + Texture](kandinsky3d_lane/README.md)：使用作者几何节点实现及原生纹理管线，独立 CPU 权重/预编译门禁，Blender 5.3.1 候选。当前仅通过 CPU 和部分 GPU 底层验证，未完成整套 GPU 生成；不加入默认工作流或部署，新的 GPU 验收必须显式选择候选并获得批准。
+
 ## 命名约定
 
 - `tasks/` 批量任务：参见 [TASK_NAMING.md](TASK_NAMING.md)，新任务统一以三位序号开头，日期放在编号之后。

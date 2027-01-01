@@ -65,6 +65,52 @@ def patch_renderer(directory: Path) -> None:
         event("device_ready", backend=backend, name=selected[0].name)
     else:
         raise ValueError(f"Unsupported Cycles backend: {backend}")''')
+    # Blender 5.0 changed the compositor from Scene.node_tree to a
+    # standalone node group and replaced File Output's base_path/file_slots.
+    # Keep the same data flow, raw EXR format, and pass-name prefix.
+    source = _replace(source,
+        '''    scene.use_nodes = True
+    tree = scene.node_tree
+    tree.nodes.clear()
+    render_layers = tree.nodes.new("CompositorNodeRLayers")''',
+        '''    # Blender 5.3 defaults to GPU compositing. Keep this small four-pass
+    # EXR compositing step on CPU (legacy behavior) so headless CUDA Cycles
+    # does not also require a separate graphics rendering context.
+    if hasattr(scene.render, "compositor_device"):
+        scene.render.compositor_device = "CPU"
+    event("compositor_ready", backend="CPU")
+    scene.use_nodes = True
+    if hasattr(scene, "node_tree"):
+        tree = scene.node_tree
+        tree.nodes.clear()
+        render_layers = tree.nodes.new("CompositorNodeRLayers")
+    else:
+        tree = bpy.data.node_groups.new("KandinskyConditioningCompositor", "CompositorNodeTree")
+        scene.compositing_node_group = tree
+        render_layers = tree.nodes.new("CompositorNodeRLayers")
+        tree.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        output = tree.nodes.new("NodeGroupOutput")
+        tree.links.new(render_layers.outputs["Image"],output.inputs["Image"])''')
+    source = _replace(source,
+        '''        node.base_path = output_dir
+        node.label = pass_name
+        node.file_slots[0].path = f"view_{pass_name}_"''',
+        '''        node.label = pass_name
+        if hasattr(node, "file_slots"):
+            node.base_path = output_dir
+            node.file_slots[0].path = f"view_{pass_name}_"
+        else:
+            node.directory = output_dir
+            node.file_name = f"view_{pass_name}_"
+            node.file_output_items.new("RGBA", "Image")
+            if hasattr(node.format, "media_type"):
+                node.format.media_type = "IMAGE"''')
+    source = _replace(source,
+        '            node.file_slots[0].path = f"view_{index:03d}_{pass_name}_"',
+        '''            if hasattr(node, "file_slots"):
+                node.file_slots[0].path = f"view_{index:03d}_{pass_name}_"
+            else:
+                node.file_name = f"view_{index:03d}_{pass_name}_"''')
     source = _replace(source, '        bpy.ops.render.render(write_still=True)',
         '        event("render_start", view=index)\n        bpy.ops.render.render(write_still=True)\n        event("render_done", view=index)')
     source = _replace(source, '                 world_to_camera=matrix)',

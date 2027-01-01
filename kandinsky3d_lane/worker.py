@@ -13,7 +13,7 @@ from .contracts import alpha_image, inspect_glb, FACE_LIMIT
 from .stage import ROOT, directory, require_ready
 
 SRC=Path("/opt/Kandinsky3D")
-BLENDER="/opt/blender-4.5.18-linux-x64/blender"
+BLENDER="/opt/blender-5.3.1-linux-x64/blender"
 
 
 def run(mode, image_bytes, mesh_bytes, run_id, seed, commit):

@@ -19,7 +19,7 @@ def plan(mode):
             "sources": {k: LOCK[k]["id"] + "@" + LOCK[k]["revision"] for k in selected},
             "gpu": "RTX-PRO-6000", "gpu_timeout_s": GPU_TIMEOUT, "min": 0, "max": 1,
             "retries": 0, "compute_region": None, "tex_mesh_face_limit": FACE_LIMIT,
-            "status": "experimental-unaccepted", "renderer": "Blender 4.5.18 candidate"}
+            "status": "experimental-unaccepted", "renderer": "Blender 5.3.1 candidate"}
 
 
 def check_node_source(source):

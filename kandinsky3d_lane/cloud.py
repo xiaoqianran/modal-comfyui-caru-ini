@@ -30,7 +30,7 @@ native=(source.apt_install("git","curl","xz-utils","build-essential","libgl1","l
         .add_local_file(HERE/"blender-candidate.sh","/opt/kandi-blender-candidate.sh",copy=True)
         .run_commands("timeout 300 bash /opt/kandi-blender-candidate.sh"))
 engine=pkg(native.env({"HF_HUB_OFFLINE":"1","TRANSFORMERS_OFFLINE":"1","PYTORCH_CUDA_ALLOC_CONF":"expandable_segments:True",
-                       "BLENDER_PATH":"/opt/blender-4.5.18-linux-x64/blender","OMP_NUM_THREADS":"4",
+                       "BLENDER_PATH":"/opt/blender-5.3.1-linux-x64/blender","OMP_NUM_THREADS":"4",
                        "TRITON_CACHE_DIR":"/data/kandinsky3d/triton/py312-cu128-t271-sm120-9e93523"}))
 
 
@@ -91,9 +91,9 @@ def ready(mode):
     import tempfile
     from kandinsky3d.rendering import blender as bridge
     from .render_control import guarded_renderer, validate_conditioning
-    executable="/opt/blender-4.5.18-linux-x64/blender"
+    executable="/opt/blender-5.3.1-linux-x64/blender"
     release=subprocess.check_output([executable,"--version"],text=True,timeout=10).splitlines()[0]
-    if release!="Blender 4.5.18 LTS": raise RuntimeError(f"wrong Blender release: {release}")
+    if release!="Blender 5.3.1": raise RuntimeError(f"wrong Blender release: {release}")
     if not list(Path(executable).parent.rglob("kernel_sm_120.cubin*")):
         raise RuntimeError("Blender SM120 precompiled kernel missing")
     os.environ["KANDI_RENDER_DEVICE"]="CPU"

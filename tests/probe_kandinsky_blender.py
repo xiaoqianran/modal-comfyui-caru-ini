@@ -52,20 +52,23 @@ def compare(first,second):
             raise ValueError("empty render")
         def p95(x,y,mask=both):
             return float(np.percentile(np.abs(x-y)[mask],95))
+        passes={"position":(ap[i],bp[i]),"normal":(an[i],bn[i]),
+                "depth":(a[i]["depth"],b[i]["depth"]),"cosine":(a[i]["cosine"],b[i]["cosine"]),
+                "camera":(a[i]["world_to_camera"],b[i]["world_to_camera"])}
         r={"view":i,"mask_iou":float(both.sum()/union.sum()),
            "position_p95":p95(ap[i],bp[i]),"normal_p95":p95(an[i],bn[i]),
            "depth_p95":p95(a[i]["depth"],b[i]["depth"]),
            "cosine_p95":p95(a[i]["cosine"],b[i]["cosine"]),
            "camera_max_abs":float(np.max(np.abs(a[i]["world_to_camera"]-b[i]["world_to_camera"]))),
-           "all_passes_exact":all(np.array_equal(x,y) for x,y in
-                           ((ap[i],bp[i]),(an[i],bn[i]),(a[i]["depth"],b[i]["depth"]),
-                            (a[i]["cosine"],b[i]["cosine"]),(a[i]["world_to_camera"],b[i]["world_to_camera"])))}
+           "all_passes_exact":all(np.array_equal(x,y) for x,y in passes.values()),
+           "max_abs_by_pass":{k:float(np.max(np.abs(x-y))) for k,(x,y) in passes.items()},
+           "differing_values_by_pass":{k:int(np.count_nonzero(x!=y)) for k,(x,y) in passes.items()}}
         summary["views"].append(r)
     # These are only tiny synthetic CPU fixture checks, not GPU render quality
     # or any validation of generated 3D assets.
-    summary["pass"]=all(x["mask_iou"]>=.95 and x["position_p95"]<=.08 and
-                        x["normal_p95"]<=.02 and x["depth_p95"]<=.08 and
-                        x["cosine_p95"]<=.08 and x["camera_max_abs"]<=1e-5 for x in summary["views"])
+    summary["pass"]=all(x["mask_iou"]>=.999 and x["camera_max_abs"]<=1e-5 and
+                        all(value<=1e-3 for key,value in x["max_abs_by_pass"].items() if key!="camera")
+                        for x in summary["views"])
     return summary
 
 
