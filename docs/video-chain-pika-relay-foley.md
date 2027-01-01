@@ -6,8 +6,9 @@ between generation, super-resolution and Foley. It has passed one private B200 c
 > Recovery status (2027-01-01): source and offline tests only for the
 > Pika/H3 persistent Modal lane. The historical B200 result is evidence
 > of the technical graph, not permission to run it now. The deployment
-> entry point, model downloader and acceptance runner fail before cloud
-> resources are requested for this workflow. The H3/Pika rights and
+> entry point, model downloader, acceptance runner, batch task runner and
+> durable plan preparation/resume fail before cloud submission or writes; renamed
+> manifests and aliases are checked against model/graph contents. The H3/Pika rights and
 > storage territory must be resolved first. [H3 license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)
 > and [Pika checkpoint](https://huggingface.co/Pika-Labs/Pika-H3-Flex)
 > exclude certain territories, including the United States; standard

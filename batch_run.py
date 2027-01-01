@@ -17,6 +17,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from dataclasses import dataclass
 
+from runtime_policy import require_recovered_media_storage
 from storage.delivery import HEX, normalized_config
 from storage.output_formats import AUDIO as AUDIO_EXT
 
@@ -642,6 +643,8 @@ def _build_jobs(steps, endpoints, root, out, task_dir, run_name=None):
         if not base.startswith(("http://", "https://")):
             raise ValueError(f"Invalid endpoint: {endpoint_name}")
         graph = json.loads((root / step["workflow"]).read_text(encoding="utf-8-sig"))
+        require_recovered_media_storage(step["workflow"], graph=graph, endpoint=endpoint_name)
+        require_recovered_media_storage(graph=graph, endpoint=base)
         if "nodes" in graph:
             raise ValueError("Expected ComfyUI API JSON")
         _validate_graph(graph, {}, step.get("output_nodes"))

@@ -119,6 +119,8 @@ def _build_run_jobs(plan, identifier, out):
         intent, ident = w.job_identity(identifier, spec)
         folder = out.joinpath(*key)
         graph = plan["graphs"][spec["graph"]]
+        runner.require_recovered_media_storage(graph=graph, endpoint=spec["endpoint"])
+        runner.require_recovered_media_storage(graph=graph, endpoint=spec["base"])
         runner._validate_graph(graph, {field: None for field in (
             spec["settings"].keys() | spec["inputs"].keys() | spec["sources"].keys())},
             spec["output_nodes"])

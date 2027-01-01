@@ -44,6 +44,7 @@ if not (config_dir / "models.json").exists():
     raise ValueError(f"Unknown workflow: {WORKFLOW}")
 
 model_config = json.loads((config_dir / "models.json").read_text(encoding="utf-8"))
+require_recovered_media_storage(WORKFLOW, config=model_config)
 plugin_config_path = config_dir / "plugins.json"
 plugin_config = json.loads(plugin_config_path.read_text(encoding="utf-8")) if plugin_config_path.exists() else {}
 models = model_config["models"]

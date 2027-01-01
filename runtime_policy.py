@@ -6,6 +6,7 @@ import subprocess
 import time
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 from uuid import uuid4
 
 
@@ -85,21 +86,54 @@ def resolve_ming_residency(workflow, gpu, env=None):
     return mode
 
 
-def require_recovered_media_storage(workflow, config_path=None):
-    """Do not run the newly recovered H3 chain with ordinary Modal US at-rest storage.
+def require_recovered_media_storage(workflow=None, config_path=None, *,
+                                    config=None, graph=None, endpoint=None):
+    """Reject restored H3 chain before any persistent or remote execution.
 
-    Scope is only the recovered chain; existing regional world-sandbox gates
-    and other workflow defaults are unchanged. No environment bypass. A new
-    reviewed regional scratch/bucket execution route or rights-holder approval
-    for this storage/processing/display scope is needed before opening this path.
-    Offline graph/schema/build-job inspection remains possible.
+    The name check covers canonical routes; structural checks also catch
+    copies under other file names, aliases and renamed graph node IDs.
+    No environment bypass. This is not a replacement for separate reviews
+    of the existing generic H3 routes or of a future regional implementation.
+    Offline JSON reading and schema validation functions remain available.
     """
     chain = "custom-pika-relay-foley"
-    selected = (workflow == chain or
-                (config_path is not None and os.path.basename(os.path.dirname(str(config_path))) == chain))
-    if selected:
-        raise RuntimeError("custom-pika-relay-foley is offline-only: ordinary Modal persistent storage is not authorized by the H3 community-license territory. Review a compliant regional storage/processing route before downloading, deployment or acceptance.")
+    alias = "pika-relay-foley"
 
+    def named(value):
+        # Also covers an endpoint URL containing the registered Modal app slug.
+        return alias in str(value or "").replace("_", "-").lower()
+
+    selected = named(workflow) or named(endpoint)
+    if config_path is not None:
+        selected = selected or named(config_path)
+        if not selected and config is None and Path(config_path).is_file():
+            config = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
+    if not selected and isinstance(config, dict):
+        repositories = {
+            str(item.get("repo_id", "")).lower()
+            for group in ("models", "models_ext")
+            for item in config.get(group, [])
+            if isinstance(item, dict)
+        }
+        selected = ("pika-labs/pika-h3-flex" in repositories and
+                    ("comfy-org/relayvsr" in repositories or
+                     "tencent/hunyuanvideo-foley" in repositories))
+    if not selected and isinstance(graph, dict):
+        classes = {str(node.get("class_type", "")).lower()
+                   for node in graph.values() if isinstance(node, dict)}
+        model_values = {
+            str(value).lower()
+            for node in graph.values() if isinstance(node, dict) and isinstance(node.get("inputs"), dict)
+            for key, value in node["inputs"].items()
+            if key in {"unet_name", "clip_name", "vae_name", "lora_name"}
+            and isinstance(value, str)
+        }
+        h3 = ("minimaxh3imagetovideo" in classes or
+              any("minimax_h3_" in value or "pika_h3_flex_" in value
+                  for value in model_values))
+        selected = h3 and bool(classes & {"relayvsrconditioning", "hunyuanfoleyframes"})
+    if selected:
+        raise RuntimeError(f"{chain} is offline-only: ordinary Modal persistent storage is not authorized by the H3 community-license territory. Review a compliant regional storage/processing route before downloading, deployment or acceptance.")
 
 def log_event(event, **fields):
     print(json.dumps({"event": event, "container_id": os.getenv("MODAL_TASK_ID"),

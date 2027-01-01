@@ -115,17 +115,19 @@ class VideoChainTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             fn.from_pretrained("other/repo")
 
-    def test_real_task_entry_build(self):
+    def test_real_task_offline_schema_and_execution_gate(self):
         task_path=ROOT/"tasks/026-pika-relay-foley-demo.json"
         task=json.loads(task_path.read_text(encoding="utf8"))
+        step=task["steps"][0]
+        graph=json.loads((ROOT/step["workflow"]).read_text(encoding="utf8"))
+        settings=step["foreach"][0]["set"]
+        batch_run._validate_graph(graph,settings)
+        self.assertEqual(graph["final"]["class_type"],"SaveVideo")
+        self.assertEqual(settings["final.filename_prefix"],"video/026_pika_relay_foley_stream")
         with tempfile.TemporaryDirectory() as folder:
-            jobs,_=batch_run._build_jobs(task["steps"],{"pika-relay-foley":"https://example.invalid"},
-                                         ROOT,Path(folder),task_path.parent,run_name=task["name"])
-            self.assertEqual(len(jobs),1)
-            job=next(iter(jobs.values()))
-            self.assertEqual(job["graph"]["final"]["class_type"],"SaveVideo")
-            self.assertEqual(job["settings"]["final.filename_prefix"],"video/026_pika_relay_foley_stream")
-
+            with self.assertRaisesRegex(RuntimeError,"offline-only"):
+                batch_run._build_jobs(task["steps"],{"pika-relay-foley":"https://example.invalid"},
+                                      ROOT,Path(folder),task_path.parent,run_name=task["name"])
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"media CLI unavailable")
     def test_real_media_acceptance(self):
