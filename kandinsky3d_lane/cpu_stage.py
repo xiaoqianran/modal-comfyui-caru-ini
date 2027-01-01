@@ -157,6 +157,35 @@ class ExactDijkstra:
         # Copy so neither downstream caller can affect a subsequent fill.
         return tuple(x.copy() for x in self.value)
 
+@contextmanager
+def bind_cached_projection(projection,load,report):
+    """Exact shared DEF binder; caller must validate mesh/receipt provenance."""
+    import numpy as np
+    used={}
+    def raster(mesh,vertices,normals,resolution):
+        if used:
+            raise RuntimeError("DEF raster must be consumed exactly once")
+        arrays,receipt=load(mesh,vertices,normals,resolution)
+        if not np.array_equal(arrays["normalized_vertices"],vertices) or not np.array_equal(arrays["normalized_normals"],normals):
+            raise RuntimeError("CPU and parent normalized geometry differ")
+        surface={k:arrays[k] for k in ("valid","face_id","barycentric","position","normal")}
+        context={k:arrays["context_"+k] for k in ("faces","vertices","uv","domain","labels","stats")}
+        context.update(graph=unpack_graph(arrays),good=surface["valid"],patch=receipt["patch"],graph_stats=receipt["graph_stats"])
+        used.update(surface=surface,context=context,mesh=mesh)
+        report["def_artifact"]=receipt
+        return surface,receipt["raster_stats"]
+    def context(mesh,surface):
+        if mesh is not used.get("mesh") or surface is not used.get("surface"):
+            raise RuntimeError("F2 context differs from precomputed surface")
+        return used["context"]
+    cache=ExactDijkstra(projection._dijkstra)
+    with patch.object(projection,"rasterize_uv_surface",raster),patch.object(projection,"build_f2_context",context),patch.object(projection,"_dijkstra",cache):
+        yield
+    if not used or cache.hits!=2:
+        raise RuntimeError("Expected one exact shared Dijkstra across RGB/roughness/metallic")
+    report.update(dijkstra_reuses=cache.hits,dijkstra_compute_s=round(cache.compute_s,5))
+
+
 class CpuStage:
     def __init__(self,mesh,resolution,report):
         import numpy as np
@@ -245,32 +274,15 @@ class CpuStage:
     @contextmanager
     def bind_projection(self,projection):
         """Run upstream D/E/F unchanged using exact precomputed CPU arguments."""
-        import numpy as np
-        used={}
-        def raster(mesh,vertices,normals,resolution):
-            if used or self.prepared_sha is None or resolution!=self.resolution or mesh_sha(mesh,with_uv=True)!=self.prepared_sha:
+        def load(mesh,vertices,normals,resolution):
+            if self.prepared_sha is None or resolution!=self.resolution or mesh_sha(mesh,with_uv=True)!=self.prepared_sha:
                 raise RuntimeError("DEF mesh/resolution differs from prepared UV")
             arrays,receipt=self._wait("def")
             if receipt["resolution"]!=resolution or receipt["prepared_sha256"]!=self.prepared_sha or receipt["uv_artifact_sha256"]!=self.uv_receipt["sha256"]:
                 raise RuntimeError("DEF artifact not bound to UV receipt")
-            if not np.array_equal(arrays["normalized_vertices"],vertices) or not np.array_equal(arrays["normalized_normals"],normals):
-                raise RuntimeError("CPU and parent normalized geometry differ")
-            surface={k:arrays[k] for k in ("valid","face_id","barycentric","position","normal")}
-            context={k:arrays["context_"+k] for k in ("faces","vertices","uv","domain","labels","stats")}
-            context.update(graph=unpack_graph(arrays),good=surface["valid"],patch=receipt["patch"],graph_stats=receipt["graph_stats"])
-            used.update(surface=surface,context=context,mesh=mesh)
-            self.report["def_artifact"]=receipt
-            return surface,receipt["raster_stats"]
-        def context(mesh,surface):
-            if mesh is not used.get("mesh") or surface is not used.get("surface"):
-                raise RuntimeError("F2 context differs from precomputed surface")
-            return used["context"]
-        cache=ExactDijkstra(projection._dijkstra)
-        with patch.object(projection,"rasterize_uv_surface",raster),patch.object(projection,"build_f2_context",context),patch.object(projection,"_dijkstra",cache):
+            return arrays,receipt
+        with bind_cached_projection(projection,load,self.report):
             yield
-        if not used or cache.hits!=2:
-            raise RuntimeError("Expected one exact shared Dijkstra across RGB/roughness/metallic")
-        self.report.update(dijkstra_reuses=cache.hits,dijkstra_compute_s=round(cache.compute_s,5))
         # A published result is not accepted until child exit is successful.
         self.process.wait(timeout=5)
         self.check()

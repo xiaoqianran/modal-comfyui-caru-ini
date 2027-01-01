@@ -472,3 +472,5 @@ and the matching CPU/GPU image ID. The full generated assets remain in the
 user's private local/cloud cache, not this repository. Both device paths
 remain explicit candidates; retain the validated PRO6000 baseline default,
 and do not automatically start GPU or change the production catalog.
+
+Optional offline follow-up: [exact DEF capture/replay contract](../docs/kandinsky-def-replay.md). Historical real run buffers were not persisted; the utility is not wired into the normal GPU runner. The same-buffer synthetic 2K replay is not a claim of historical real-model quality equivalence.

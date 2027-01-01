@@ -190,3 +190,40 @@ def _infer(mode,image,mesh,run_id,seed,gpu_name,optimization,reproducible):
 
 def select_gpu(name):
     return {"RTX-PRO-6000":(abi,ready,gpu,infer),"L40S":(abi_l40s,ready_l40s,gpu_l40s,infer_l40s)}[name]
+
+
+# An account-scoped explicit diagnostic reuses the already CPU/GPU-tested
+# immutable SM89 base. No fallback to rebuilding native layers if ID lookup
+# fails. Ordinary model Apps retain their portable declarative recipes.
+def prepare_color(image,mesh,prep_id,source_commit):
+    from .fixed_color import check_source_contract,prepare_diagnostic,fixed_inputs
+    from .stage import ROOT
+    fixed_inputs(image,mesh)
+    check_source_contract("/opt/Kandinsky3D/kandinsky3d/pipelines/kandinsky3d_texture/pipeline_kandinsky3d_texture.py")
+    gate=_ready("tex","L40S","cpu-overlap")
+    return prepare_diagnostic(image,mesh,prep_id,source_commit,gate,ROOT,vol.commit)
+
+
+def infer_color(image,mesh,prep_id,prep_receipt_sha,run_id,source_commit):
+    from .fixed_color import run_diagnostic
+    from .stage import ROOT
+    return run_diagnostic(image,mesh,prep_id,prep_receipt_sha,run_id,source_commit,ROOT,vol)
+
+
+def fixed_color_apps(base_image_id):
+    """Define one source-only child image; never allocate compute here."""
+    from .fixed_color import BASE_IMAGE_ID,CPU_TIMEOUT,GPU_TIMEOUT,STARTUP_TIMEOUT
+    if base_image_id!=BASE_IMAGE_ID:
+        raise ValueError("unverified fixed-color SM89 base image")
+    base=modal.Image.from_id(base_image_id)
+    if base.object_id!=BASE_IMAGE_ID:
+        raise RuntimeError("base image identity mismatch")
+    image=base.add_local_dir(HERE,"/root/kandinsky3d_lane",copy=True,
+                             ignore=["**/__pycache__/**","**/*.pyc"])
+    color_abi=modal.App("kandi-fixed-color-cpu")
+    color_gpu=modal.App("kandi-fixed-color-l40s")
+    prepare=color_abi.function(image=image,cpu=4,memory=(8192,32768),timeout=CPU_TIMEOUT,startup_timeout=STARTUP_TIMEOUT,
+                               volumes={"/data":vol},**shared)(prepare_color)
+    infer=color_gpu.function(image=image,cpu=4,memory=(16384,65536),timeout=GPU_TIMEOUT,startup_timeout=STARTUP_TIMEOUT,
+                             gpu="L40S",volumes={"/data":vol},**shared)(infer_color)
+    return color_abi,prepare,color_gpu,infer,image
