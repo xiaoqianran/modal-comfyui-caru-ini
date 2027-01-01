@@ -46,11 +46,12 @@ class WorkerTests(unittest.TestCase):
         proc = Mock()
         proc.poll.return_value = None
         with tempfile.TemporaryDirectory() as tmp, patch.dict("sys.modules", {"wangp_runner":fake}), \
+                patch.dict("os.environ", {"CHAIN_SOURCE_SHA":"src","CHAIN_COMFY_SOURCE":"graph"}), \
                 patch.object(worker,"ROOT",Path(tmp)), patch.object(worker,"_identity","cache"), \
                 patch.object(worker,"_proc",proc), patch.object(worker,"_stack") as stack, \
                 patch.object(worker,"collect",side_effect=RuntimeError("fail")):
             with self.assertRaisesRegex(RuntimeError,"fail"):
-                worker.run(dict(status="passed",input="test",fingerprint="cache"), b"test")
+                worker.run(dict(status="passed",input="test",fingerprint="cache",source_sha="src",comfy_source="graph"), b"test")
             stack.close.assert_called_once()
             self.assertIsNone(worker._proc)
             self.assertEqual(list(Path(tmp).iterdir()), [])

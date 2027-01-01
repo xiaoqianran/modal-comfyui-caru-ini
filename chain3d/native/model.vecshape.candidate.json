@@ -1,0 +1,191 @@
+{
+  "service": "wangp-vecshape",
+  "service_directory": "3d-001-wangp-pixal3d",
+  "app_name": "3d-001-wangp-vecshape",
+  "model": "DeepBeepMeep/3D",
+  "revision": "b20f6455b3ce47d983dc5c1865b6dd0a91f2a8d5",
+  "model_storage": "shared",
+  "volume_name": "model-store",
+  "cache_directory": "/data/models/wangp-vecshape",
+  "hf_secret_name": "huggingface-secret",
+  "gpu": "RTX-PRO-6000",
+  "cpu": 8,
+  "memory": 131072,
+  "timeout": 1800,
+  "startup_timeout": 300,
+  "scaledown_window": 2,
+  "max_containers": 1,
+  "memory_snapshot": "off",
+  "kind": "mesh",
+  "operation": "i2mesh",
+  "image": "debian_slim",
+  "python_version": "3.11",
+  "research_only": true,
+  "cache": {
+    "mode": "hf",
+    "allow_patterns": [
+      "pixal3d_shape_bf16.safetensors",
+      "moge2_vitl_normal.safetensors",
+      "direct3d_v3_bf16.safetensors",
+      "direct3d_v3/LICENSE",
+      "direct3d_v3/NOTICE",
+      "dinov3_vith16plus/dinov3_vith16plus_lvd1689m_bf16.safetensors",
+      "dinov3_vith16plus/LICENSE_DINOv3.md",
+      "dinov3_vitl16/dinov3_vitl16_lvd1689m.safetensors",
+      "dinov3_vitl16/LICENSE_DINOv3.md",
+      "supratex_completion_bf16.safetensors",
+      "supratex/naf_bf16.safetensors",
+      "supratex/completion_config.json",
+      "supratex/completion_partial_normalization.json",
+      "supratex/supratex_material_lora_bf16.safetensors",
+      "supratex/supratex_material_embeddings_bf16.safetensors",
+      "supratex/LICENSE_SUPRA-Tex.txt",
+      "supratex/LICENSE_Qwen_Research.txt",
+      "supratex/Notice_material.txt",
+      "supratex/LICENSE_NAF.txt",
+      "supratex/LICENSE_Pixal3D.txt",
+      "trellis2/trellis2_shape_encoder_fp16.safetensors",
+      "trellis2/trellis2_texture_encoder_fp16.safetensors",
+      "trellis2/trellis2_texture_decoder_fp16.safetensors",
+      "trellis2/trellis2_ss_decoder_fp16.safetensors",
+      "trellis2/trellis2_shape_decoder_fp16.safetensors"
+    ],
+    "required_files": [
+      "pixal3d_shape_bf16.safetensors",
+      "moge2_vitl_normal.safetensors",
+      "direct3d_v3_bf16.safetensors",
+      "direct3d_v3/LICENSE",
+      "direct3d_v3/NOTICE",
+      "dinov3_vith16plus/dinov3_vith16plus_lvd1689m_bf16.safetensors",
+      "dinov3_vith16plus/LICENSE_DINOv3.md",
+      "dinov3_vitl16/dinov3_vitl16_lvd1689m.safetensors",
+      "dinov3_vitl16/LICENSE_DINOv3.md",
+      "supratex_completion_bf16.safetensors",
+      "supratex/naf_bf16.safetensors",
+      "supratex/completion_config.json",
+      "supratex/completion_partial_normalization.json",
+      "supratex/supratex_material_lora_bf16.safetensors",
+      "supratex/supratex_material_embeddings_bf16.safetensors",
+      "supratex/LICENSE_SUPRA-Tex.txt",
+      "supratex/LICENSE_Qwen_Research.txt",
+      "supratex/Notice_material.txt",
+      "supratex/LICENSE_NAF.txt",
+      "supratex/LICENSE_Pixal3D.txt",
+      "trellis2/trellis2_shape_encoder_fp16.safetensors",
+      "trellis2/trellis2_texture_encoder_fp16.safetensors",
+      "trellis2/trellis2_texture_decoder_fp16.safetensors",
+      "trellis2/trellis2_ss_decoder_fp16.safetensors",
+      "trellis2/trellis2_shape_decoder_fp16.safetensors"
+    ]
+  },
+  "components": {
+    "qwen": {
+      "model": "DeepBeepMeep/Qwen_image_2",
+      "revision": "78ef7a76684dadf96fe95096d35464efee0d013b",
+      "mode": "hf",
+      "allow_patterns": [
+        "qwen_image_21_7B_bf16.safetensors",
+        "qwen_image_21/qwen_image_21_vae.safetensors",
+        "qwen_image_21/vae_config.json",
+        "qwen_image_21/scheduler_config.json",
+        "qwen_image_21/transformer_config.json",
+        "qwen_image_21/LICENSE",
+        "qwen_image_21/provenance.json"
+      ],
+      "required_files": [
+        "qwen_image_21_7B_bf16.safetensors",
+        "qwen_image_21/qwen_image_21_vae.safetensors",
+        "qwen_image_21/vae_config.json",
+        "qwen_image_21/scheduler_config.json",
+        "qwen_image_21/transformer_config.json",
+        "qwen_image_21/LICENSE",
+        "qwen_image_21/provenance.json"
+      ]
+    },
+    "encoder": {
+      "model": "DeepBeepMeep/Ideogram4",
+      "revision": "b3fc2722c42724ea6924a46e0d7d8e55762d42f5",
+      "mode": "hf",
+      "allow_patterns": [
+        "Qwen3-VL-8B-Instruct/Qwen3-VL-8B-Instruct_bf16.safetensors",
+        "Qwen3-VL-8B-Instruct/config_legacy.json",
+        "Qwen3-VL-8B-Instruct/tokenizer_legacy.json",
+        "Qwen3-VL-8B-Instruct/tokenizer_config_legacy.json",
+        "Qwen3-VL-8B-Instruct/preprocessor_config.json",
+        "Qwen3-VL-8B-Instruct/chat_template.jinja",
+        "Qwen3-VL-8B-Instruct/merges.txt",
+        "Qwen3-VL-8B-Instruct/vocab.json",
+        "Qwen3-VL-8B-Instruct/added_tokens.json",
+        "Qwen3-VL-8B-Instruct/special_tokens_map.json",
+        "Qwen3-VL-8B-Instruct/video_preprocessor_config.json"
+      ],
+      "required_files": [
+        "Qwen3-VL-8B-Instruct/Qwen3-VL-8B-Instruct_bf16.safetensors",
+        "Qwen3-VL-8B-Instruct/config_legacy.json",
+        "Qwen3-VL-8B-Instruct/tokenizer_legacy.json",
+        "Qwen3-VL-8B-Instruct/tokenizer_config_legacy.json",
+        "Qwen3-VL-8B-Instruct/preprocessor_config.json",
+        "Qwen3-VL-8B-Instruct/chat_template.jinja",
+        "Qwen3-VL-8B-Instruct/merges.txt",
+        "Qwen3-VL-8B-Instruct/vocab.json",
+        "Qwen3-VL-8B-Instruct/added_tokens.json",
+        "Qwen3-VL-8B-Instruct/special_tokens_map.json",
+        "Qwen3-VL-8B-Instruct/video_preprocessor_config.json"
+      ]
+    },
+    "rembg": {
+      "model": "DeepBeepMeep/Wan2.1",
+      "revision": "e7140c92231589cfd0bbe51bf5a9e91d2013edd4",
+      "mode": "hf",
+      "allow_patterns": [
+        "rembg/birefnet-general_bf16.safetensors"
+      ],
+      "required_files": [
+        "rembg/birefnet-general_bf16.safetensors"
+      ]
+    },
+    "vecshape": {
+      "model": "wushuang98/VecShape",
+      "revision": "91ce3b055dd3564e5db9f519e5a63195ce640050",
+      "mode": "hf",
+      "allow_patterns": [
+        "LICENSE",
+        "config.json",
+        "model_index.json",
+        "dit/config.json",
+        "dit/model.safetensors",
+        "vae_decoder/config.json",
+        "vae_decoder/model.safetensors"
+      ],
+      "required_files": [
+        "LICENSE",
+        "config.json",
+        "model_index.json",
+        "dit/config.json",
+        "dit/model.safetensors",
+        "vae_decoder/config.json",
+        "vae_decoder/model.safetensors"
+      ]
+    },
+    "dinov2": {
+      "model": "facebook/dinov2-large",
+      "revision": "47b73eefe95e8d44ec3623f8890bd894b6ea2d6c",
+      "mode": "hf",
+      "allow_patterns": [
+        "config.json",
+        "model.safetensors",
+        "README.md",
+        "preprocessor_config.json"
+      ],
+      "required_files": [
+        "config.json",
+        "model.safetensors",
+        "README.md",
+        "preprocessor_config.json"
+      ]
+    }
+  },
+  "uv_packages": [
+    "uv"
+  ]
+}

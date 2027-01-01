@@ -2,3 +2,4 @@
 
 # Modal build input hashes must not change across Windows/WSL checkouts.
 kandinsky3d_lane/** text eol=lf
+chain3d/** text eol=lf

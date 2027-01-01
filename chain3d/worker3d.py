@@ -45,7 +45,9 @@ def check(data=None):
     with server("/tmp",None):
         print("COMFY_NODES_OK",flush=True)
     proof=w.preflight(REF.read_bytes() if data is None else data,"sprint3d","vecshape")
-    return {k:proof[k] for k in ("status","input","fingerprint")}
+    return {**{k:proof[k] for k in ("status","input","fingerprint")},
+            "source_sha":os.environ["CHAIN_SOURCE_SHA"],
+            "comfy_source":os.environ["CHAIN_COMFY_SOURCE"]}
 
 def submit(graph):
     response=request("prompt",{"prompt":graph})
@@ -69,19 +71,44 @@ ROOT = Path("/tmp/chain-jobs")
 LOCAL = Path("/tmp/chain-triton")
 
 def cache_path():
-    driver=subprocess.check_output(["nvidia-smi","--query-gpu=name,driver_version","--format=csv,noheader"])
+    driver=subprocess.check_output(["nvidia-smi","--query-gpu=name,compute_cap,driver_version","--format=csv,noheader,nounits"],text=True).strip().splitlines()
+    if len(driver)!=1:
+        raise RuntimeError("Expected one physical GPU")
+    name, capability, version=[part.strip() for part in driver[0].split(",")]
+    if "RTX PRO 6000" not in name or capability!="12.0":
+        raise RuntimeError("Expected RTX PRO6000 SM120")
     import triton, torch
-    abi=f"{torch.__version__}-{triton.__version__}-{sys.version_info[:2]}".encode()
-    return Path("/kernel-cache")/(hashlib.sha256(driver+abi).hexdigest()+".zip")
+    abi=dict(torch=torch.__version__,triton=triton.__version__,python=list(sys.version_info[:2]),
+             driver=version,gpu=name,capability=capability,runtime=os.environ["CHAIN_SOURCE_SHA"],
+             graph=os.environ["CHAIN_COMFY_SOURCE"],packed=False)
+    key=hashlib.sha256(json.dumps(abi,sort_keys=True).encode()).hexdigest()
+    return Path("/kernel-cache")/("chain3d-v2-"+key+".zip")
 
 def restore_cache(path):
     LOCAL.mkdir(exist_ok=True)
     if path.is_file():
         try:
             with zipfile.ZipFile(path) as z:
+                import stat
+                from pathlib import PurePosixPath
+                # This executable cache is written only by trusted code in an
+                # isolated owned Volume. Reject risky entry paths/types and
+                # unreasonable expansion before extracting into the job.
+                names=set()
+                size=0
+                for item in z.infolist():
+                    rel=PurePosixPath(item.filename)
+                    mode=(item.external_attr >> 16) & 0o170000
+                    if (not rel.parts or rel.is_absolute() or ".." in rel.parts or "\\" in item.filename
+                            or ":" in item.filename or item.filename in names or mode not in (0,stat.S_IFREG,stat.S_IFDIR)):
+                        raise ValueError("Unsafe Triton cache entry")
+                    names.add(item.filename)
+                    size+=item.file_size
+                    if len(names)>50000 or size>4*1024**3:
+                        raise ValueError("Excessive Triton cache expansion")
                 z.extractall(LOCAL)
                 print("TRITON_RESTORE",len(z.namelist()),flush=True)
-        except (OSError,zipfile.BadZipFile) as exc:
+        except (OSError,zipfile.BadZipFile,ValueError) as exc:
             shutil.rmtree(LOCAL,ignore_errors=True)
             LOCAL.mkdir(exist_ok=True)
             print("TRITON_CACHE_MISS",exc,flush=True)
@@ -104,7 +131,9 @@ def run(proof, data=None, staged=False):
     import wangp_runner as w
     global _proc, _identity
     data=REF.read_bytes() if data is None else data
-    if proof["status"]!="passed" or proof["input"]!=w.check_image(data):
+    if (proof["status"]!="passed" or proof["input"]!=w.check_image(data)
+            or proof.get("source_sha")!=os.environ["CHAIN_SOURCE_SHA"]
+            or proof.get("comfy_source")!=os.environ["CHAIN_COMFY_SOURCE"]):
         raise RuntimeError("CPU proof mismatch")
     ROOT.mkdir(exist_ok=True)
     out=ROOT/uuid.uuid4().hex
