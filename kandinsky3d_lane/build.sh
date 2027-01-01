@@ -10,11 +10,27 @@ sources)
  pin https://github.com/Comfy-Org/ComfyUI "$comfy" 7eab59be245c66aeed421b7999020c748e44399a
  pin https://github.com/JeffreyXiang/FlexGEMM /opt/FlexGEMM b1965ad0ae4bc8488d13b5280afb54439ce27359
  ;;
-native)
+deps)
+ python -m pip install --disable-pip-version-check --only-binary=:all: --no-deps --require-hashes -r /opt/kandi-linux.lock
+ ;;
+flex|ops|package)
+ # Modal's Python is built with clang++, missing from the CUDA base. The nvcc
+ # object compile succeeded on SM120, but setuptools inherited clang++ at link.
+ # Explicitly select the GCC toolchain (including the C++ shared linker).
+ export CC=/usr/bin/gcc CXX=/usr/bin/g++ CUDAHOSTCXX=/usr/bin/g++
+ export LDSHARED="/usr/bin/gcc -shared" LDCXXSHARED="/usr/bin/g++ -shared"
  export PIP_DISABLE_PIP_VERSION_CHECK=1 TORCH_CUDA_ARCH_LIST=12.0 BUILD_TARGET=cuda CUDA_HOME=/usr/local/cuda MAX_JOBS=4
- python -m pip install --only-binary=:all: --no-deps --require-hashes -r /opt/kandi-linux.lock
+ test -x "$CC"; test -x "$CXX"
  mkdir -p /opt/kandi-wheels
- python -m pip wheel --no-build-isolation --no-deps -w /opt/kandi-wheels /opt/FlexGEMM "$src/kandinsky3d/ops" "$src/kandinsky3d"
+ case "$1" in
+  flex) component=/opt/FlexGEMM ;;
+  ops) component="$src/kandinsky3d/ops" ;;
+  package) component="$src/kandinsky3d" ;;
+ esac
+ # A failed build must not continue compiling the other independent package.
+ python -m pip wheel -v --no-build-isolation --no-deps -w /opt/kandi-wheels "$component"
+ ;;
+install)
  python -m pip install --no-deps /opt/kandi-wheels/*.whl
  (cd /opt/kandi-wheels && sha256sum *.whl > SHA256SUMS)
  python -m pip check

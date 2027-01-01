@@ -1,6 +1,7 @@
 """Local runner. plan never contacts Modal, imports its SDK, or allocates a GPU."""
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -11,7 +12,8 @@ from .contracts import MODES, GPU_TIMEOUT, MAX_IMAGE, MAX_GLB, FACE_LIMIT, alpha
 
 
 def cli(*args,check=True):
-    return subprocess.run([sys.executable,"-m","modal",*args],text=True,capture_output=True,
+    return subprocess.run([sys.executable,"-m","modal",*args],encoding="utf-8",capture_output=True,
+                          env={**os.environ,"PYTHONUTF8":"1","PYTHONIOENCODING":"utf-8"},
                           check=check,timeout=20)
 
 
@@ -23,8 +25,16 @@ def release(app_id,env):
     for _ in range(8):
         info=json.loads(cli("app","info",app_id,"--env",env,"--json").stdout)
         containers=json.loads(cli("container","list","--app-id",app_id,"--env",env,"--json").stdout)
-        if info.get("app_id")==app_id and info["lifecycle"]["state"]=="stopped" and containers==[]:
-            return {"app_id":app_id,"state":"stopped","owned_containers":0}
+        if info.get("app_id")==app_id and info["lifecycle"]["state"]=="stopped":
+            if containers==[]:
+                return {"app_id":app_id,"state":"stopped","owned_containers":0}
+            # Image builders can outlive an App stop. Stop only containers whose
+            # CLI receipt independently identifies this exact stopped App.
+            for container in containers:
+                cid=container.get("container_id","")
+                if container.get("app_id")!=app_id or not re.fullmatch(r"ta-[A-Za-z0-9]+",cid):
+                    raise RuntimeError("unverified container ownership; no container stopped")
+                cli("container","stop",cid,"--yes",check=False)
         time.sleep(2)
     raise RuntimeError(f"release not confirmed for {app_id}; inspect this ID immediately")
 
@@ -33,9 +43,10 @@ def bounded(app,func,args,env,seconds,directory,label):
     app_id=None
     rec={"stage":label,"release_verified":False}
     dest=directory/(label+"-lifecycle.json")
+    app_name="kandi-"+label+"-"+directory.name
     def save(): dest.write_text(json.dumps(rec,indent=2))
     try:
-        with app.run(name="kandi-"+label+"-"+directory.name,environment_name=env,detach=False):
+        with app.run(name=app_name,environment_name=env,detach=False):
             app_id=app.app_id
             rec["app_id"]=app_id
             save()
@@ -51,6 +62,13 @@ def bounded(app,func,args,env,seconds,directory,label):
                 raise
     finally:
         app_id=app_id or app.app_id
+        if not app_id:
+            # Build failures can precede context entry and therefore the App ID
+            # receipt. This UUID-scoped name identifies only this new App.
+            matches=[x["app_id"] for x in json.loads(cli("app","list","--env",env,"--json").stdout)
+                     if x.get("description")==app_name]
+            if len(matches)>1: raise RuntimeError("ambiguous App ID; no account-wide stop")
+            app_id=matches[0] if matches else None
         if app_id:
             rec.update(release(app_id,env),release_verified=True)
             save()

@@ -19,6 +19,15 @@ BLENDER="/opt/blender-4.1.1-linux-x64/blender"
 def run(mode, image_bytes, mesh_bytes, run_id, seed, commit):
     import sys
     import tempfile
+    import shutil
+    # Reuse architecture-specific FlexGEMM tuning across containers, seeded
+    # from the pinned upstream package's supplied cache on the first call.
+    cache=ROOT/"autotune"/"py312-cu128-t271-sm120-b1965ad"/"autotune_cache.json"
+    cache.parent.mkdir(parents=True,exist_ok=True)
+    if not cache.exists():
+        bundled=Path.home()/".flex_gemm"/"autotune_cache.json"
+        if bundled.is_file(): shutil.copyfile(bundled,cache)
+    os.environ["FLEX_GEMM_AUTOTUNE_CACHE_PATH"]=str(cache)
     import numpy as np
     import torch
     import trimesh
@@ -93,7 +102,16 @@ def run(mode, image_bytes, mesh_bytes, run_id, seed, commit):
                     spec=importlib.util.spec_from_file_location("official_kandi_nodes",SRC/"comfyui/__init__.py")
                     nodes=importlib.util.module_from_spec(spec)
                     spec.loader.exec_module(nodes)
-                    pipe=nodes.LoadKandinsky3D.execute(str(directory("geo")),str(directory("dino"))).result[0]
+                    from kandinsky3d import Kandinsky3DGeometryPipeline
+                    from functools import partial
+                    # Bypass repeated pageable host staging in the pinned
+                    # loader. On 96GiB keep the geometry stages resident,
+                    # but release them before the separate texture DiT.
+                    load=partial(Kandinsky3DGeometryPipeline.from_pretrained,pinned_cpu_offload=False,local_files_only=True)
+                    with patch.object(Kandinsky3DGeometryPipeline,"from_pretrained",load):
+                        pipe=nodes.LoadKandinsky3D.execute(str(directory("geo")),str(directory("dino"))).result[0]
+                    pipe.to("cuda")
+                    report["geo_placement"]="cuda-resident"
                 rgba=torch.from_numpy(np.array(image)).float().div_(255).unsqueeze(0)
                 with timed("geo_generate"):
                     mesh=nodes.GenerateKandinsky3DMesh.execute(pipe,rgba[:,:,:,:3],1-rgba[:,:,:,3],

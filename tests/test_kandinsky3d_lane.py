@@ -111,10 +111,24 @@ def test_release_requires_both_evidence(monkeypatch):
     def fake(*args,**kw):
         seen.append(args)
         if "info" in args: return SimpleNamespace(stdout=json.dumps({"app_id":"ap-owned","lifecycle":{"state":"stopped"}}))
-        if "list" in args: return SimpleNamespace(stdout="[]" if len(seen)>3 else '[{"id":"ta-first"}]')
+        if "list" in args: return SimpleNamespace(stdout="[]" if len(seen)>3 else '[{"app_id":"ap-owned","container_id":"ta-first"}]')
         return SimpleNamespace(stdout="")
     monkeypatch.setattr(cli,"cli",fake)
     monkeypatch.setattr(cli.time,"sleep",lambda _:None)
     assert cli.release("ap-owned","main")["owned_containers"]==0
     assert sum("list" in args for args in seen)==2
-    assert all("ap-owned" in args for args in seen)
+    assert ("container","stop","ta-first","--yes") in seen
+    assert all("ap-owned" in args or args==("container","stop","ta-first","--yes") for args in seen)
+
+
+def test_release_refuses_foreign_container(monkeypatch):
+    seen=[]
+    def fake(*args,**kw):
+        seen.append(args)
+        if "info" in args: return SimpleNamespace(stdout=json.dumps({"app_id":"ap-owned","lifecycle":{"state":"stopped"}}))
+        if "list" in args: return SimpleNamespace(stdout='[{"app_id":"ap-other","container_id":"ta-other"}]')
+        return SimpleNamespace(stdout="")
+    monkeypatch.setattr(cli,"cli",fake)
+    with pytest.raises(RuntimeError,match="unverified container ownership"):
+        cli.release("ap-owned","main")
+    assert not any(args[:2]==("container","stop") for args in seen)

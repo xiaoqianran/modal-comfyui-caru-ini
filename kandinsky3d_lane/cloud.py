@@ -21,7 +21,11 @@ native=(source.apt_install("git","curl","xz-utils","build-essential","libgl1","l
         .add_local_file(HERE/"build.sh","/opt/kandi-build.sh",copy=True)
         .run_commands("timeout 180 bash /opt/kandi-build.sh sources")
         .add_local_file(HERE/"requirements-linux-py312.lock","/opt/kandi-linux.lock",copy=True)
-        .run_commands("timeout 2700 bash /opt/kandi-build.sh native")
+        .run_commands("timeout 360 bash /opt/kandi-build.sh deps")
+        .run_commands("timeout 600 bash /opt/kandi-build.sh flex")
+        .run_commands("timeout 1500 bash /opt/kandi-build.sh ops")
+        .run_commands("timeout 90 bash /opt/kandi-build.sh package")
+        .run_commands("timeout 150 bash /opt/kandi-build.sh install")
         .run_commands("timeout 300 bash /opt/kandi-build.sh blender"))
 engine=pkg(native.env({"HF_HUB_OFFLINE":"1","TRANSFORMERS_OFFLINE":"1","PYTORCH_CUDA_ALLOC_CONF":"expandable_segments:True",
                        "BLENDER_PATH":"/opt/blender-4.1.1-linux-x64/blender","OMP_NUM_THREADS":"4",
@@ -56,7 +60,26 @@ def ready(mode):
     expected=f"0.1.5+torch271.cu128.abi{int(torch._C._GLIBCXX_USE_CXX11_ABI)}.sm120"
     if wheelvers!=expected: raise RuntimeError(f"wheel ABI {wheelvers} != {expected}")
     subprocess.run(["sha256sum","-c","SHA256SUMS"],cwd="/opt/kandi-wheels",check=True)
-    return {"ops":wheelvers,"torch":str(torch.__version__),"sdk":modal.__version__}
+    # Real Python extension linking is checked before the first paid GPU.
+    # FlexGEMM's autotuner needs a CUDA device; its actual CUDA calls are
+    # verified on GPU, not emulated on CPU.
+    import libmesh, libsparse, librope, librepair_ops
+    from kandinsky3d import Kandinsky3DGeometryPipeline, Kandinsky3DTexturePipeline
+    import sys
+    code = """import sys, importlib.util
+sys.argv = ["kandi-probe", "--cpu"]
+sys.path.insert(0, "/opt/ComfyUI")
+import comfy.options
+comfy.options.enable_args_parsing()
+spec = importlib.util.spec_from_file_location("kandi_probe", "/opt/Kandinsky3D/comfyui/__init__.py")
+nodes = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(nodes)
+assert nodes.LoadKandinsky3D.define_schema().node_id == "LoadKandinsky3D"
+assert nodes.GenerateKandinsky3DMesh.define_schema().node_id == "GenerateKandinsky3DMesh"
+"""
+    subprocess.run([sys.executable,"-c",code],check=True,timeout=60)
+    return {"ops":wheelvers,"torch":str(torch.__version__),"sdk":modal.__version__,
+            "native_imports":4,"pipeline_imports":2,"comfy_node_schemas":2}
 
 
 @gpu.function(image=engine,cpu=4,memory=(16384,65536),timeout=GPU_TIMEOUT,startup_timeout=150,
