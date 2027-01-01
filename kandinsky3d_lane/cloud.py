@@ -26,9 +26,11 @@ native=(source.apt_install("git","curl","xz-utils","build-essential","libgl1","l
         .run_commands("timeout 1500 bash /opt/kandi-build.sh ops")
         .run_commands("timeout 90 bash /opt/kandi-build.sh package")
         .run_commands("timeout 150 bash /opt/kandi-build.sh install")
-        .run_commands("timeout 300 bash /opt/kandi-build.sh blender"))
+        .add_local_file(HERE/"patch_blender.py","/opt/kandi-patch-blender.py",copy=True)
+        .add_local_file(HERE/"blender-candidate.sh","/opt/kandi-blender-candidate.sh",copy=True)
+        .run_commands("timeout 300 bash /opt/kandi-blender-candidate.sh"))
 engine=pkg(native.env({"HF_HUB_OFFLINE":"1","TRANSFORMERS_OFFLINE":"1","PYTORCH_CUDA_ALLOC_CONF":"expandable_segments:True",
-                       "BLENDER_PATH":"/opt/blender-4.1.1-linux-x64/blender","OMP_NUM_THREADS":"4",
+                       "BLENDER_PATH":"/opt/blender-4.5.18-linux-x64/blender","OMP_NUM_THREADS":"4",
                        "TRITON_CACHE_DIR":"/data/kandinsky3d/triton/py312-cu128-t271-sm120-9e93523"}))
 
 
@@ -81,9 +83,29 @@ def ready(mode):
             raise RuntimeError(f"wrong ELF machine: {path}")
         cubins=subprocess.check_output(["cuobjdump","--list-elf",str(path)],text=True,timeout=10)
         if "sm_120" not in cubins: raise RuntimeError(f"missing SM120 cubin in {path}")
+    # Verify the new renderer and non-blank AOVs on CPU using actual Linux
+    # binaries before a separately approved GPU attempt. This does not certify
+    # CUDA compatibility, which is still checked in the GPU worker.
+    import numpy as np
+    import trimesh
+    import tempfile
+    from kandinsky3d.rendering import blender as bridge
+    from .render_control import guarded_renderer, validate_conditioning
+    executable="/opt/blender-4.5.18-linux-x64/blender"
+    release=subprocess.check_output([executable,"--version"],text=True,timeout=10).splitlines()[0]
+    if release!="Blender 4.5.18 LTS": raise RuntimeError(f"wrong Blender release: {release}")
+    if not list(Path(executable).parent.rglob("kernel_sm_120.cubin*")):
+        raise RuntimeError("Blender SM120 precompiled kernel missing")
+    os.environ["KANDI_RENDER_DEVICE"]="CPU"
+    with tempfile.TemporaryDirectory() as tmp,guarded_renderer(bridge):
+        box=trimesh.creation.box()
+        box.visual=trimesh.visual.texture.TextureVisuals(uv=np.zeros((len(box.vertices),2)))
+        renderer_gate=validate_conditioning(bridge.render_six_view(
+            box,tmp,blender_path=executable,resolution=32,timeout_seconds=30),32,fixture=True)
     return {"ops":wheelvers,"torch":str(torch.__version__),"sdk":modal.__version__,
             "native_imports":4,"pipeline_imports":2,"native_sm120_elfs":5,
-            "comfy_source_contracts":2,"comfy_runtime_schema":"GPU-only - not yet validated"}
+            "comfy_source_contracts":2,"comfy_runtime_schema":"GPU-only - not yet validated",
+            "renderer_cpu":renderer_gate,"renderer":release,"renderer_cuda":"not yet validated"}
 
 
 @gpu.function(image=engine,cpu=4,memory=(16384,65536),timeout=GPU_TIMEOUT,startup_timeout=150,

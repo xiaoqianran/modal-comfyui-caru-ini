@@ -81,6 +81,7 @@ def main(argv=None):
     p.add_argument("--profile")
     p.add_argument("--env",default="main")
     p.add_argument("--image",type=Path)
+    p.add_argument("--candidate",action="store_true",help="explicitly select unaccepted GPU candidate")
     p.add_argument("--mesh",type=Path)
     p.add_argument("--seed",type=int,default=42)
     p.add_argument("--out",type=Path,default=Path("outputs/kandinsky3d"))
@@ -100,6 +101,8 @@ def main(argv=None):
             mesh=a.mesh.read_bytes()
             if inspect_glb(mesh)["triangles"]>FACE_LIMIT: p.error("texture input above 150k faces")
         elif a.mesh: p.error("only --mode tex accepts an input mesh")
+        if not a.candidate:
+            p.error("Kandinsky GPU acceptance is incomplete; --candidate required after new GPU approval")
     if cli("profile","current").stdout.strip()!=a.profile:
         p.error("active Modal profile differs; no App started")
     from . import cloud

@@ -13,7 +13,7 @@ from .contracts import alpha_image, inspect_glb, FACE_LIMIT
 from .stage import ROOT, directory, require_ready
 
 SRC=Path("/opt/Kandinsky3D")
-BLENDER="/opt/blender-4.1.1-linux-x64/blender"
+BLENDER="/opt/blender-4.5.18-linux-x64/blender"
 
 
 def run(mode, image_bytes, mesh_bytes, run_id, seed, commit):
@@ -35,7 +35,10 @@ def run(mode, image_bytes, mesh_bytes, run_id, seed, commit):
     import libmesh, libsparse, librope, librepair_ops  # Provenance/image imports precede allocation.
     from kandinsky3d import Kandinsky3DTexturePipeline
     from kandinsky3d.pipelines.kandinsky3d_texture import pipeline_kandinsky3d_texture as texmod
+    from kandinsky3d.rendering import blender as blender_bridge
+    from .render_control import guarded_renderer, validate_conditioning
     from .contracts import plan
+    os.environ["KANDI_RENDER_DEVICE"]="CUDA"  # No silent CPU fallback in paid execution.
     device=torch.cuda.get_device_name()
     if torch.cuda.device_count()!=1 or torch.cuda.get_device_capability()!=(12,0) or "RTX PRO 6000" not in device:
         raise RuntimeError(f"unexpected GPU: {device}")
@@ -70,7 +73,10 @@ def run(mode, image_bytes, mesh_bytes, run_id, seed, commit):
     def wrap(name, fn):
         def called(*a,**kw):
             with timed(name):
-                return fn(*a,**kw)
+                result=fn(*a,**kw)
+                if name=="render":
+                    report["render_passes"]=validate_conditioning(result,kw.get("resolution",512))
+                return result
         return called
     torch.cuda.reset_peak_memory_stats()
     import subprocess
@@ -86,7 +92,7 @@ def run(mode, image_bytes, mesh_bytes, run_id, seed, commit):
     reader.start()
     t=perf_counter()
     try:
-        with patch.object(custom_ops,"load_ext",no_build):
+        with patch.object(custom_ops,"load_ext",no_build), guarded_renderer(blender_bridge):
             if mode in ("geo","both"):
                 # Real CUDA dispatch, not a mock. Fail before loading any model
                 # if a native extension or the official Comfy node API fails.
@@ -113,14 +119,13 @@ def run(mode, image_bytes, mesh_bytes, run_id, seed, commit):
                         raise RuntimeError("official Comfy node schema mismatch")
                     report["comfy_runtime_schemas"]=2
             if mode in ("tex","both"):
-                # The older Blender runtime may not support this driver/device. Run a tiny real
-                # six-view render before spending time on either model; do not treat it as inference.
+                # Before loading model weights, validate the same candidate
+                # Cycles backend and all six trained views at low resolution.
                 with timed("renderer_probe"), tempfile.TemporaryDirectory() as tmp:
                     box=trimesh.creation.box()
                     box.visual=trimesh.visual.texture.TextureVisuals(uv=np.zeros((len(box.vertices),2)))
-                    views, normals, positions=texmod.render_six_view(box,tmp,blender_path=BLENDER,resolution=32,timeout_seconds=60)
-                    if len(views)!=6 or not all(np.isfinite(x).all() for x in normals+positions):
-                        raise RuntimeError("incomplete or non-finite six-view probe")
+                    fixture=texmod.render_six_view(box,tmp,blender_path=BLENDER,resolution=32,timeout_seconds=90)
+                    report["renderer_probe"]=validate_conditioning(fixture,32,fixture=True)
             if mode in ("geo","both"):
                 with timed("geo_load"):
                     from kandinsky3d import Kandinsky3DGeometryPipeline

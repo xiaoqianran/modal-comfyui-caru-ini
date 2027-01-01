@@ -105,6 +105,13 @@ def test_guard_before_modal(tmp_path,monkeypatch):
     with pytest.raises(ValueError):cli.main(["run","--profile","test","--image",str(f)])
 
 
+def test_unaccepted_gpu_requires_explicit_candidate(tmp_path,monkeypatch):
+    monkeypatch.setattr(cli,"cli",lambda *_: pytest.fail("Modal called without candidate gate"))
+    f=tmp_path/"good.png"; f.write_bytes(img())
+    with pytest.raises(SystemExit):
+        cli.main(["run","--profile","test","--image",str(f)])
+
+
 def test_error_cancels_and_checks_exact_app(tmp_path,monkeypatch):
     app=Mock(app_id="ap-owned")
     app.run.return_value=contextlib.nullcontext()

@@ -18,7 +18,8 @@ def plan(mode):
     return {"mode": mode, "weights_bytes": sum(f["size"] for k in selected for f in LOCK[k]["files"]),
             "sources": {k: LOCK[k]["id"] + "@" + LOCK[k]["revision"] for k in selected},
             "gpu": "RTX-PRO-6000", "gpu_timeout_s": GPU_TIMEOUT, "min": 0, "max": 1,
-            "retries": 0, "compute_region": None, "tex_mesh_face_limit": FACE_LIMIT}
+            "retries": 0, "compute_region": None, "tex_mesh_face_limit": FACE_LIMIT,
+            "status": "experimental-unaccepted", "renderer": "Blender 4.5.18 candidate"}
 
 
 def check_node_source(source):
