@@ -190,3 +190,26 @@ def _infer(mode,image,mesh,run_id,seed,gpu_name,optimization,reproducible):
 
 def select_gpu(name):
     return {"RTX-PRO-6000":(abi,ready,gpu,infer),"L40S":(abi_l40s,ready_l40s,gpu_l40s,infer_l40s)}[name]
+
+
+# Explicit one-off fixed-mesh color diagnosis; normal model Apps unchanged.
+from .fixed_color import CPU_TIMEOUT as COLOR_CPU_TIMEOUT,GPU_TIMEOUT as COLOR_GPU_TIMEOUT,STARTUP_TIMEOUT as COLOR_STARTUP
+color_abi=modal.App("kandi-fixed-color-cpu")
+color_gpu=modal.App("kandi-fixed-color-l40s")
+
+@color_abi.function(image=engine89,cpu=4,memory=(8192,32768),timeout=COLOR_CPU_TIMEOUT,startup_timeout=COLOR_STARTUP,
+                    volumes={"/data":vol},**shared)
+def prepare_color(image,mesh,prep_id,source_commit):
+    from .fixed_color import check_source_contract,prepare_diagnostic,fixed_inputs
+    from .stage import ROOT
+    fixed_inputs(image,mesh)
+    check_source_contract("/opt/Kandinsky3D/kandinsky3d/pipelines/kandinsky3d_texture/pipeline_kandinsky3d_texture.py")
+    gate=_ready("tex","L40S","cpu-overlap")
+    return prepare_diagnostic(image,mesh,prep_id,source_commit,gate,ROOT,vol.commit)
+
+@color_gpu.function(image=engine89,cpu=4,memory=(16384,65536),timeout=COLOR_GPU_TIMEOUT,startup_timeout=COLOR_STARTUP,
+                    gpu="L40S",volumes={"/data":vol},**shared)
+def infer_color(image,mesh,prep_id,prep_receipt_sha,run_id,source_commit):
+    from .fixed_color import run_diagnostic
+    from .stage import ROOT
+    return run_diagnostic(image,mesh,prep_id,prep_receipt_sha,run_id,source_commit,ROOT,vol)
